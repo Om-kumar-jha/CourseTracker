@@ -1,5 +1,6 @@
 import hashlib
 import json
+import random
 import os
 import time
 from datetime import datetime
@@ -38,6 +39,7 @@ try:
     client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000)
     db = client["skilling_database"]
     candidates_collection = db["candidates"]
+    users_collection = db["users"]
     checkins_collection = db["checkins"]
     jobs_collection = db["jobs"]
     mentors_collection = db["mentors"]
@@ -52,6 +54,17 @@ except Exception as e:
 # =========================================================
 # MODELS
 # =========================================================
+class UserSignup(BaseModel):
+    name: str
+    email: str
+    password: str
+    category: Optional[str] = "fresher"
+    college: Optional[str] = ""
+
+class UserLogin(BaseModel):
+    email: str
+    password: str
+
 class Candidate(BaseModel):
     name: str
     training_scheme: str
@@ -290,6 +303,67 @@ def register_candidate(candidate: Candidate):
         }
     except Exception as e:
         return JSONResponse(status_code=500, content={"message": f"Error: {str(e)}"})
+
+# =========================================================
+# USER AUTHENTICATION & LOGIN MATCHING
+# =========================================================
+@app.post("/api/auth/signup")
+def auth_signup(user: UserSignup):
+    try:
+        clean_email = user.email.strip().lower()
+        if not clean_email or not user.password:
+            raise HTTPException(status_code=400, detail="Email and password are required.")
+        
+        # Check if user already exists
+        existing = users_collection.find_one({"email": clean_email})
+        if existing:
+            raise HTTPException(status_code=400, detail="An account with this email already exists. Please login instead.")
+        
+        candidate_id = f"CT-{datetime.utcnow().year}-{random.randint(1000, 9999)}"
+        new_user = {
+            "name": user.name.strip(),
+            "email": clean_email,
+            "password": user.password,
+            "category": user.category or "fresher",
+            "college": user.college.strip() if user.college else "",
+            "candidate_id": candidate_id,
+            "created_at": datetime.utcnow()
+        }
+        res = users_collection.insert_one(new_user)
+        new_user["_id"] = str(res.inserted_id)
+        safe_user = dict(new_user)
+        safe_user.pop("password", None)
+        return {"status": "success", "message": "Account created successfully!", "user": safe_user}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/auth/login")
+def auth_login(creds: UserLogin):
+    try:
+        clean_email = creds.email.strip().lower()
+        if not clean_email or not creds.password:
+            raise HTTPException(status_code=400, detail="Email and password are required.")
+        
+        user = users_collection.find_one({"email": clean_email})
+        if not user:
+            # Check candidate collection fallback
+            cand = candidates_collection.find_one({"email": clean_email})
+            if cand:
+                raise HTTPException(status_code=401, detail="Account found in candidate records, but you need to sign up to set your password.")
+            raise HTTPException(status_code=401, detail="No registered account found with this email. Please sign up first.")
+        
+        if user.get("password") != creds.password:
+            raise HTTPException(status_code=401, detail="Incorrect password. Please verify your credentials and try again.")
+        
+        safe_user = serialize(user)
+        safe_user.pop("password", None)
+        return {"status": "success", "message": "Login successful!", "user": safe_user}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/candidates")
 def get_candidates():

@@ -992,21 +992,58 @@
         }
 
         /* =========================
-           SIGN UP FORM SUBMISSION
+           LOCAL STORAGE USER HELPER
+        ========================= */
+        function getLocalUsers() {
+            try {
+                return JSON.parse(localStorage.getItem("registeredUsers") || "[]");
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveLocalUser(userData) {
+            try {
+                const users = getLocalUsers();
+                const existingIdx = users.findIndex(u => u.email.toLowerCase() === userData.email.toLowerCase());
+                if (existingIdx >= 0) {
+                    users[existingIdx] = userData;
+                } else {
+                    users.push(userData);
+                }
+                localStorage.setItem("registeredUsers", JSON.stringify(users));
+            } catch (e) {
+                console.warn("Could not save to local user cache:", e);
+            }
+        }
+
+        /* =========================
+           SIGN UP FORM SUBMISSION (STORE USER DATA)
         ========================= */
         document.addEventListener("DOMContentLoaded", function() {
             const signupForm = document.getElementById("signupForm");
             if (signupForm) {
-                signupForm.addEventListener("submit", function(e) {
+                signupForm.addEventListener("submit", async function(e) {
                     e.preventDefault();
 
                     const name = document.getElementById("signupName").value.trim();
                     const email = document.getElementById("signupEmail").value.trim();
                     const password = document.getElementById("signupPassword").value;
                     const confirmPassword = document.getElementById("signupConfirmPassword").value;
+                    const college = document.getElementById("signupCollege") ? document.getElementById("signupCollege").value.trim() : "";
+
+                    if (!name || !email || !password) {
+                        alert("Please fill in all required fields (Name, Email, Password).");
+                        return;
+                    }
 
                     if (password !== confirmPassword) {
-                        alert("Passwords do not match. Please re-enter your password.");
+                        alert("Passwords do not match. Please re-enter matching passwords.");
+                        return;
+                    }
+
+                    if (password.length < 4) {
+                        alert("Password must be at least 4 characters long.");
                         return;
                     }
 
@@ -1020,20 +1057,61 @@
                         }
                     }
 
-                    // Save session info
+                    const candidateId = "CT-" + new Date().getFullYear() + "-" + Math.floor(1000 + Math.random() * 9000);
+
+                    // 1. Post to Backend API
+                    let backendSuccess = false;
+                    try {
+                        const resp = await fetch("/api/auth/signup", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                name: name,
+                                email: email,
+                                password: password,
+                                category: selectedCategory,
+                                college: college
+                            })
+                        });
+
+                        const resData = await resp.json();
+                        if (resp.ok) {
+                            backendSuccess = true;
+                        } else {
+                            if (resp.status === 400 && resData.detail && resData.detail.includes("already exists")) {
+                                alert("⚠️ An account with this email already exists! Switching to Login tab so you can log in.");
+                                switchAuthMode("login");
+                                document.getElementById("email").value = email;
+                                return;
+                            }
+                        }
+                    } catch (err) {
+                        console.warn("Backend signup notice (saving to local cache):", err);
+                    }
+
+                    // 2. Save user to client cache & session
+                    const userRecord = {
+                        name: name,
+                        email: email,
+                        password: password,
+                        category: selectedCategory,
+                        college: college,
+                        candidate_id: candidateId
+                    };
+                    saveLocalUser(userRecord);
+
                     localStorage.setItem("userLoggedIn", "true");
                     localStorage.setItem("userEmail", email);
                     localStorage.setItem("userName", name);
                     localStorage.setItem("userCategory", selectedCategory);
-                const loginCol = document.getElementById("loginCollege") ? document.getElementById("loginCollege").value.trim() : "";
-                if (loginCol) {
-                    localStorage.setItem("userCollege", loginCol);
-                }
-
-                    const candidateId = "CT-" + new Date().getFullYear() + "-" + Math.floor(1000 + Math.random() * 9000);
+                    if (college) {
+                        localStorage.setItem("userCollege", college);
+                    }
                     localStorage.setItem("candidateId", candidateId);
 
-                    // Redirect based on category
+                    alert("🎉 Account created successfully! Welcome to Course Impact Tracker, " + name + "!");
+
+                    // 3. Redirect based on category
                     if (selectedCategory === "alumni") {
                         window.location.href = "alumni_details.html";
                     } else {
@@ -1045,9 +1123,8 @@
 
 
         /* =========================
-           LOGIN & REDIRECT
+           LOGIN & CREDENTIAL VERIFICATION
         ========================= */
-
         function handleCategorySelect(cat) {
             const fresherCard = document.getElementById("catFresherCard");
             const alumniCard = document.getElementById("catAlumniCard");
@@ -1078,7 +1155,7 @@
 
         document
             .getElementById("loginForm")
-            .addEventListener("submit", function(event) {
+            .addEventListener("submit", async function(event) {
 
                 event.preventDefault();
 
@@ -1086,11 +1163,11 @@
                 const password = document.getElementById("password").value;
 
                 if (!email || !password) {
-                    alert("Please enter your Email/Mobile and Password.");
+                    alert("Please enter both your Email and Password to login.");
                     return;
                 }
 
-                // Check category
+                // Check category selection
                 let selectedCategory = "fresher";
                 const categoryRadios = document.getElementsByName("userCategory");
                 for (let i = 0; i < categoryRadios.length; i++) {
@@ -1100,27 +1177,77 @@
                     }
                 }
 
-                // Parse friendly name from email
-                const handle = email.split('@')[0];
-                const rawName = handle.replace(/[0-9_.-]+$/, '');
-                const cleanName = rawName ? rawName.charAt(0).toUpperCase() + rawName.slice(1) : "Candidate";
-
-                // Save session info
-                localStorage.setItem("userLoggedIn", "true");
-                localStorage.setItem("userEmail", email);
-                localStorage.setItem("userName", cleanName);
-                localStorage.setItem("userCategory", selectedCategory);
                 const loginCol = document.getElementById("loginCollege") ? document.getElementById("loginCollege").value.trim() : "";
-                if (loginCol) {
-                    localStorage.setItem("userCollege", loginCol);
+
+                // VERIFICATION STEP: Check with Backend API
+                let loginSuccess = false;
+                let userData = null;
+                let errorMessage = "";
+
+                try {
+                    const resp = await fetch("/api/auth/login", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ email: email, password: password })
+                    });
+
+                    const resJson = await resp.json();
+                    if (resp.ok && resJson.status === "success") {
+                        loginSuccess = true;
+                        userData = resJson.user;
+                    } else {
+                        errorMessage = resJson.detail || "Invalid login credentials.";
+                    }
+                } catch (netErr) {
+                    console.warn("Backend login connection warning (verifying local cache):", netErr);
                 }
 
-                // Generate new dynamic Candidate ID if not present
-                const candidateId = "CT-" + new Date().getFullYear() + "-" + Math.floor(1000 + Math.random() * 9000);
-                localStorage.setItem("candidateId", candidateId);
+                // LOCAL FALLBACK VERIFICATION: Check registeredUsers in localStorage
+                if (!loginSuccess) {
+                    const localUsers = getLocalUsers();
+                    const matchedUser = localUsers.find(u => u.email.toLowerCase() === email.toLowerCase());
 
-                // If alumni, ask name of college in next page!
-                if (selectedCategory === "alumni") {
+                    if (matchedUser) {
+                        if (matchedUser.password === password) {
+                            loginSuccess = true;
+                            userData = matchedUser;
+                        } else {
+                            alert("❌ Incorrect Password! The password you entered does not match your registered account. Please check and try again.");
+                            return;
+                        }
+                    }
+                }
+
+                // IF STILL NOT MATCHED: DO NOT LET THEM SIGN IN!
+                if (!loginSuccess) {
+                    if (errorMessage.includes("Incorrect password")) {
+                        alert("❌ Incorrect Password! Please check your password and try again.");
+                    } else {
+                        alert("❌ Login Failed! No registered account found for: " + email + "\n\nPlease click the 'Sign Up' tab above to create an account first.");
+                        switchAuthMode("signup");
+                        const signupEmailField = document.getElementById("signupEmail");
+                        if (signupEmailField) signupEmailField.value = email;
+                    }
+                    return;
+                }
+
+                // CREDENTIALS MATCHED: Proceed to login & save session
+                const finalName = (userData && userData.name) ? userData.name : email.split('@')[0];
+                const finalCategory = (userData && userData.category) ? userData.category : selectedCategory;
+                const finalCollege = (userData && userData.college) ? userData.college : loginCol;
+                const finalCandId = (userData && (userData.candidate_id || userData.candidateId)) ? (userData.candidate_id || userData.candidateId) : ("CT-" + new Date().getFullYear() + "-" + Math.floor(1000 + Math.random() * 9000));
+
+                localStorage.setItem("userLoggedIn", "true");
+                localStorage.setItem("userEmail", email);
+                localStorage.setItem("userName", finalName);
+                localStorage.setItem("userCategory", finalCategory);
+                if (finalCollege) {
+                    localStorage.setItem("userCollege", finalCollege);
+                }
+                localStorage.setItem("candidateId", finalCandId);
+
+                // Redirect user based on matched category
+                if (finalCategory === "alumni") {
                     window.location.href = "alumni_details.html";
                 } else {
                     window.location.href = "profile.html";
