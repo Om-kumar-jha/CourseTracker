@@ -142,8 +142,19 @@ class MentorshipRequest(BaseModel):
 
 class CourseReview(BaseModel):
     course: str
-    rating: int
+    rating: float
+    review: Optional[str] = ""
     feedback: Optional[str] = ""
+    name: Optional[str] = "Student Learner"
+    email: Optional[str] = ""
+    college: Optional[str] = ""
+
+class CourseEnrollment(BaseModel):
+    course: str
+    name: Optional[str] = "Candidate"
+    email: Optional[str] = ""
+    college: Optional[str] = ""
+    candidate_id: Optional[str] = ""
 
 class Donation(BaseModel):
     donor_name: str
@@ -616,6 +627,196 @@ def get_alumni(course: Optional[str] = None, search: Optional[str] = None, colle
         return [serialize(a) for a in alumni]
     except Exception:
         return []
+
+# =========================================================
+# 4.5. COURSE RECOMMENDATIONS & USER-REGISTERED COURSES
+# =========================================================
+@app.get("/api/courses/registered")
+def get_user_registered_courses():
+    try:
+        candidates = list(candidates_collection.find())
+        reviews_list = list(reviews_collection.find()) if "reviews" in db.list_collection_names() else []
+
+        course_map = {}
+        for c in candidates:
+            c_name = c.get("course")
+            if not c_name or not str(c_name).strip():
+                continue
+            c_name = str(c_name).strip()
+            if c_name not in course_map:
+                course_map[c_name] = {
+                    "course": c_name,
+                    "users": [],
+                    "ratings": [],
+                    "reviews": [],
+                    "colleges": set(),
+                    "companies": set(),
+                    "skills": set(),
+                    "salaries": [],
+                    "placed_count": 0
+                }
+
+            user_name = c.get("name") or "Learner"
+            course_map[c_name]["users"].append(user_name)
+
+            r = c.get("course_rating") or c.get("rating")
+            if r:
+                try:
+                    course_map[c_name]["ratings"].append(float(r))
+                except (ValueError, TypeError):
+                    pass
+
+            rev = c.get("course_review") or c.get("review")
+            if rev and str(rev).strip():
+                course_map[c_name]["reviews"].append({
+                    "user": user_name,
+                    "text": str(rev).strip(),
+                    "college": c.get("college", "")
+                })
+
+            if c.get("college"):
+                course_map[c_name]["colleges"].add(str(c.get("college")).strip())
+            if c.get("company"):
+                course_map[c_name]["companies"].add(str(c.get("company")).strip())
+            if c.get("skills"):
+                for s in c.get("skills"):
+                    if s:
+                        course_map[c_name]["skills"].add(str(s).strip())
+
+            sal = c.get("salary") or c.get("monthly_salary")
+            if sal:
+                try:
+                    course_map[c_name]["salaries"].append(float(sal))
+                except (ValueError, TypeError):
+                    pass
+
+            if c.get("placed") or c.get("company"):
+                course_map[c_name]["placed_count"] += 1
+
+        for r in reviews_list:
+            c_name = r.get("course")
+            if not c_name or not str(c_name).strip():
+                continue
+            c_name = str(c_name).strip()
+            if c_name not in course_map:
+                course_map[c_name] = {
+                    "course": c_name,
+                    "users": [],
+                    "ratings": [],
+                    "reviews": [],
+                    "colleges": set(),
+                    "companies": set(),
+                    "skills": set(),
+                    "salaries": [],
+                    "placed_count": 0
+                }
+            u_name = r.get("name") or "Verified Learner"
+            if u_name not in course_map[c_name]["users"]:
+                course_map[c_name]["users"].append(u_name)
+            if r.get("rating"):
+                try:
+                    course_map[c_name]["ratings"].append(float(r.get("rating")))
+                except (ValueError, TypeError):
+                    pass
+            rev_txt = r.get("review") or r.get("feedback")
+            if rev_txt and str(rev_txt).strip():
+                course_map[c_name]["reviews"].append({
+                    "user": u_name,
+                    "text": str(rev_txt).strip(),
+                    "college": r.get("college", "")
+                })
+            if r.get("college"):
+                course_map[c_name]["colleges"].add(str(r.get("college")).strip())
+
+        results = []
+        for c_name, data in course_map.items():
+            user_count = len(data["users"])
+            ratings = data["ratings"]
+            rating_count = len(ratings)
+            avg_rating = round(sum(ratings) / rating_count, 1) if rating_count > 0 else 5.0
+            avg_salary = round(sum(data["salaries"]) / len(data["salaries"])) if data["salaries"] else 28000
+
+            results.append({
+                "course": c_name,
+                "user_count": user_count,
+                "rating_count": rating_count,
+                "avg_rating": avg_rating,
+                "is_average": rating_count > 1,
+                "rating_label": f"{avg_rating} / 5.0 (Average of {rating_count} ratings)" if rating_count > 1 else f"{avg_rating} / 5.0 (1 user rating)",
+                "reviews": data["reviews"],
+                "users": list(set(data["users"])),
+                "colleges": list(data["colleges"]),
+                "companies": list(data["companies"]),
+                "skills": list(data["skills"]) if data["skills"] else ["Practical Training", "Core Concepts"],
+                "avg_salary": avg_salary,
+                "placement_rate": round((data["placed_count"] / user_count) * 100, 1) if user_count else 100.0
+            })
+
+        results.sort(key=lambda x: (x["rating_count"], x["avg_rating"]), reverse=True)
+        return results
+    except Exception as e:
+        print("Error fetching user registered courses:", e)
+        return []
+
+@app.post("/api/courses/review")
+def add_course_review(sub: CourseReview):
+    try:
+        rev_text = sub.review or sub.feedback or "Course completed with verified assessment."
+        review_doc = {
+            "course": sub.course.strip(),
+            "rating": sub.rating,
+            "review": rev_text.strip(),
+            "name": sub.name.strip() if sub.name else "Learner",
+            "email": sub.email.strip() if sub.email else "",
+            "college": sub.college.strip() if sub.college else "",
+            "created_at": datetime.utcnow()
+        }
+        reviews_collection.insert_one(review_doc)
+
+        if sub.email:
+            candidates_collection.update_one(
+                {"email": sub.email},
+                {"$set": {
+                    "course": sub.course.strip(),
+                    "course_rating": sub.rating,
+                    "course_review": rev_text.strip()
+                }}
+            )
+
+        return {"message": "Course review submitted successfully!", "status": "success"}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.post("/api/courses/enroll")
+def enroll_course(enr: CourseEnrollment):
+    try:
+        if enr.email:
+            existing = candidates_collection.find_one({"email": enr.email})
+            if existing:
+                candidates_collection.update_one(
+                    {"email": enr.email},
+                    {"$set": {
+                        "enrolled_course": enr.course,
+                        "training_status": "Enrolled & In Progress"
+                    }}
+                )
+                return {"message": f"Successfully enrolled in {enr.course}!"}
+
+        new_cand = {
+            "name": enr.name or "Student Learner",
+            "email": enr.email or "",
+            "college": enr.college or "Government ITI",
+            "course": enr.course,
+            "training_status": "Enrolled & In Progress",
+            "training_progress": 15,
+            "placed": False,
+            "certified": False,
+            "created_at": datetime.utcnow()
+        }
+        candidates_collection.insert_one(new_cand)
+        return {"message": f"Successfully enrolled in {enr.course}!"}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 # =========================================================
 # 5. JOBS & AI JOB MATCHING
