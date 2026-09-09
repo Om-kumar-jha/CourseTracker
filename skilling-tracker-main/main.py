@@ -109,6 +109,7 @@ class AlumniRegister(BaseModel):
     course_review: Optional[str] = ""
     company: Optional[str] = "Verified Partner"
     job_role: Optional[str] = "Alumni Graduate"
+    salary: Optional[float] = 0
     skills: Optional[List[str]] = ["Career Guidance"]
     location: Optional[str] = "India"
     is_mentor: Optional[bool] = False
