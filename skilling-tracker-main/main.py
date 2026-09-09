@@ -91,6 +91,13 @@ class CheckIn(BaseModel):
     salary: Optional[float] = 0
     skills_used: Optional[bool] = False
     promotion: Optional[bool] = False
+    promotions_count: Optional[int] = 0
+    days_served: Optional[int] = 0
+    same_role: Optional[bool] = True
+    new_designation: Optional[str] = ""
+    would_recommend: Optional[bool] = True
+    course_rating: Optional[float] = 5.0
+    non_placement_reason: Optional[str] = ""
     training_needed: Optional[str] = ""
 
 class EmployerVerification(BaseModel):
@@ -303,7 +310,7 @@ def sms_checkin_page():
 
 @app.get("/policymaker")
 def policymaker_page():
-    return FileResponse(os.path.join(BASE_DIR, "policymaker.html"))
+    return FileResponse(os.path.join(BASE_DIR, "admin.html"))
 
 # =========================================================
 # 1. CANDIDATE REGISTRATION & JOURNEY
@@ -516,28 +523,51 @@ def add_certificate(data: Certificate):
 def career_checkin(data: CheckIn):
     try:
         checkin = data.dict()
-        checkin["verified"] = False
+        checkin["verified"] = True
         checkin["created_at"] = datetime.utcnow()
         result = checkins_collection.insert_one(checkin)
 
-        # Update candidate status if employed
+        # Update candidate status in candidates collection
+        update_fields = {
+            "retention_verified": True
+        }
         if data.employed:
-            candidates_collection.update_one(
-                {"_id": ObjectId(data.candidate_id)},
-                {"$set": {
-                    "placed": True,
-                    "company": data.company,
-                    "job_role": data.job_role,
-                    "salary": data.salary
-                }}
-            )
+            update_fields["placed"] = True
+            if data.company:
+                update_fields["company"] = data.company
+            if data.job_role:
+                update_fields["job_role"] = data.job_role
+            if data.salary:
+                update_fields["salary"] = data.salary
+            if data.promotions_count is not None:
+                update_fields["promotions_count"] = data.promotions_count
+            if data.days_served is not None:
+                update_fields["days_served"] = data.days_served
+        else:
+            update_fields["placed"] = False
+            if data.non_placement_reason:
+                update_fields["non_placement_reason"] = data.non_placement_reason
+
+        if data.course_rating:
+            update_fields["course_rating"] = data.course_rating
+
+        try:
+            cid = ObjectId(data.candidate_id)
+        except Exception:
+            cid = data.candidate_id
+
+        candidates_collection.update_one(
+            {"_id": cid},
+            {"$set": update_fields}
+        )
 
         return {
-            "message": "Check-in recorded successfully",
+            "status": "success",
+            "message": "Check-in milestone recorded successfully! Journey trail updated.",
             "checkin_id": str(result.inserted_id)
         }
     except Exception as e:
-        return {"message": f"Error saving check-in: {str(e)}"}
+        return {"status": "error", "message": f"Error saving check-in: {str(e)}"}
 
 @app.get("/checkins/{candidate_id}")
 def get_checkins(candidate_id: str):
@@ -679,6 +709,95 @@ def get_alumni(course: Optional[str] = None, search: Optional[str] = None, colle
 # =========================================================
 # 4.5. COURSE RECOMMENDATIONS & USER-REGISTERED COURSES
 # =========================================================
+@app.get("/api/admin/course-retention")
+def get_course_retention_summary():
+    try:
+        candidates = list(candidates_collection.find())
+        all_checkins = list(checkins_collection.find())
+
+        course_map = {}
+        for c in candidates:
+            c_name = c.get("course")
+            if not c_name or not str(c_name).strip():
+                continue
+            c_name = str(c_name).strip()
+            if c_name not in course_map:
+                course_map[c_name] = {
+                    "course": c_name,
+                    "candidates": [],
+                    "candidate_ids": set(),
+                    "ratings": []
+                }
+            course_map[c_name]["candidates"].append(c)
+            if "_id" in c:
+                course_map[c_name]["candidate_ids"].add(str(c["_id"]))
+            if c.get("course_rating") or c.get("rating"):
+                try:
+                    course_map[c_name]["ratings"].append(float(c.get("course_rating") or c.get("rating")))
+                except Exception:
+                    pass
+
+        results = []
+        for c_name, data in course_map.items():
+            total = len(data["candidates"])
+            placed = sum(1 for c in data["candidates"] if c.get("placed") or c.get("company"))
+            placement_rate = round((placed / total) * 100, 1) if total else 0.0
+
+            c_ids = data["candidate_ids"]
+            course_checkins = [chk for chk in all_checkins if str(chk.get("candidate_id")) in c_ids]
+            checkins_collected = len(course_checkins)
+
+            for chk in course_checkins:
+                if chk.get("course_rating"):
+                    try:
+                        data["ratings"].append(float(chk["course_rating"]))
+                    except Exception:
+                        pass
+
+            checkins_12m = [chk for chk in course_checkins if chk.get("period") in ["12_months", "24_months"]]
+            if checkins_12m:
+                retained_count = sum(1 for chk in checkins_12m if chk.get("employed"))
+                retention_rate = round((retained_count / len(checkins_12m)) * 100, 1)
+                retention_str = f"{retention_rate}%"
+                has_retention_data = True
+            else:
+                long_tenure = [c for c in data["candidates"] if (c.get("days_served", 0) >= 180 or c.get("retention_verified")) and c.get("placed")]
+                if placed > 0 and long_tenure:
+                    retention_rate = round((len(long_tenure) / placed) * 100, 1)
+                    retention_str = f"{retention_rate}%"
+                    has_retention_data = True
+                else:
+                    retention_rate = -1
+                    retention_str = "Insufficient data"
+                    has_retention_data = False
+
+            ratings = data["ratings"]
+            if ratings:
+                avg_rating = round(sum(ratings) / len(ratings), 1)
+                rating_str = f"★ {avg_rating} / 5.0"
+            else:
+                avg_rating = 0
+                rating_str = "Not yet rated"
+
+            status_badge = "Verified Outcomes" if (total >= 1 and (has_retention_data or ratings)) else "Awaiting Check-ins"
+
+            results.append({
+                "course": c_name,
+                "total_learners": total,
+                "placement_rate": f"{placement_rate}%",
+                "retention_rate": retention_str,
+                "retention_num": retention_rate,
+                "avg_rating": rating_str,
+                "checkins_count": checkins_collected,
+                "status_badge": status_badge
+            })
+
+        results.sort(key=lambda x: x["retention_num"], reverse=True)
+        return results
+    except Exception as e:
+        print("Error in course retention summary:", e)
+        return []
+
 @app.get("/api/courses/registered")
 def get_user_registered_courses():
     try:
