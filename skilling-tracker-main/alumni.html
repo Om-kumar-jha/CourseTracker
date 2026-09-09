@@ -240,16 +240,41 @@ document.addEventListener('keydown', function(e) {
     </div>
 
     <!-- SEARCH & FILTERS -->
-    <div class="filter-card">
-        <input type="text" id="searchInput" class="search-input" placeholder="Search by name, skill (e.g. Python, Solar, React), company..." oninput="filterProfiles()">
-        <select id="domainSelect" class="filter-select" onchange="filterProfiles()">
-            <option value="">All Domains / Tracks</option>
-            <option value="Data">Data Science & Analytics</option>
-            <option value="Web">Web Development</option>
-            <option value="Solar">Solar & Clean Energy</option>
-            <option value="EV">Electric Vehicles & Auto</option>
-        </select>
-        <a href="alumni_details.html" class="tab-btn active" style="text-decoration: none; display: inline-flex; align-items: center; gap: 8px;"><i class="fa-solid fa-plus"></i> Join as Mentor</a>
+    <div class="filter-card" style="display: flex; flex-direction: column; gap: 14px;">
+        <div style="display: flex; gap: 12px; flex-wrap: wrap; width: 100%; align-items: center;">
+            <input type="text" id="searchInput" class="search-input" placeholder="Search by name, skill (e.g. Python, SQL), company..." oninput="filterProfiles()" style="flex: 1; min-width: 220px;">
+            
+            <!-- DEDICATED COLLEGE SEARCH BAR -->
+            <div id="collegeSearchWrapper" style="position: relative; flex: 1; min-width: 240px;">
+                <i class="fa-solid fa-building-columns" style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #60a5fa; font-size: 14px;"></i>
+                <input type="text" id="collegeSearchInput" class="search-input" placeholder="🏛️ Search by College / Institute..." oninput="filterProfiles()" style="padding-left: 38px; width: 100%;">
+            </div>
+
+            <select id="domainSelect" class="filter-select" onchange="filterProfiles()">
+                <option value="">All Domains / Tracks</option>
+                <option value="Data">Data Science & Analytics</option>
+                <option value="Web">Web Development</option>
+                <option value="Solar">Solar & Clean Energy</option>
+                <option value="EV">Electric Vehicles & Auto</option>
+            </select>
+            <a href="alumni_details.html" class="tab-btn active" style="text-decoration: none; display: inline-flex; align-items: center; gap: 8px;"><i class="fa-solid fa-plus"></i> Join as Mentor</a>
+        </div>
+
+        <!-- MY COLLEGE MATCH BANNER (MATCHES USER'S COLLEGE FROM LOGIN) -->
+        <div id="myCollegeBanner" style="display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; background: rgba(37, 99, 235, 0.12); border: 1.5px solid rgba(59, 130, 246, 0.35); border-radius: 12px; padding: 10px 16px;">
+            <div style="display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: #93c5fd;">
+                <span style="font-size: 18px;">🏛️</span>
+                <span>Your College: <strong id="myCollegeText" style="color: #ffffff; text-decoration: underline;">Government ITI</strong></span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <button type="button" id="myCollegeMatchBtn" onclick="applyMyCollegeFilter()" style="background: linear-gradient(90deg, #2563eb, #1d4ed8); color: #ffffff; border: none; border-radius: 8px; padding: 7px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: 0.2s;">
+                    <i class="fa-solid fa-filter"></i> Match Alumni From My College
+                </button>
+                <button type="button" id="clearCollegeFilterBtn" onclick="clearMyCollegeFilter()" style="display: none; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); color: #cbd5e1; border-radius: 8px; padding: 7px 12px; font-size: 12.5px; cursor: pointer;">
+                    &times; Show All Colleges
+                </button>
+            </div>
+        </div>
     </div>
 
     <!-- PROFILES GRID -->
@@ -401,9 +426,46 @@ function filterProfiles() {
     render();
 }
 
+function applyMyCollegeFilter() {
+    const myCol = localStorage.getItem("userCollege") || "";
+    if (!myCol) return;
+    const colInput = document.getElementById("collegeSearchInput");
+    if (colInput) {
+        colInput.value = myCol;
+        document.getElementById("clearCollegeFilterBtn").style.display = "inline-flex";
+        filterProfiles();
+    }
+}
+
+function clearMyCollegeFilter() {
+    const colInput = document.getElementById("collegeSearchInput");
+    if (colInput) {
+        colInput.value = "";
+        document.getElementById("clearCollegeFilterBtn").style.display = "none";
+        filterProfiles();
+    }
+}
+
+function updateCollegeBanner() {
+    const myCol = localStorage.getItem("userCollege");
+    const banner = document.getElementById("myCollegeBanner");
+    const textSpan = document.getElementById("myCollegeText");
+    if (banner && myCol && myCol.trim()) {
+        banner.style.display = "flex";
+        if (textSpan) textSpan.textContent = myCol.trim();
+    } else if (banner) {
+        banner.style.display = "none";
+    }
+}
+
 function render() {
+    updateCollegeBanner();
     const search = document.getElementById('searchInput').value.toLowerCase();
     const domain = document.getElementById('domainSelect').value.toLowerCase();
+    const collegeSearchElem = document.getElementById('collegeSearchInput');
+    const collegeQuery = collegeSearchElem ? collegeSearchElem.value.toLowerCase().trim() : '';
+    const userCollege = (localStorage.getItem("userCollege") || '').toLowerCase().trim();
+
     const grid = document.getElementById('profilesGrid');
     grid.innerHTML = '';
 
@@ -418,7 +480,8 @@ function render() {
 
         const matchSearch = !search || name.includes(search) || role.includes(search) || comp.includes(search) || college.includes(search) || skills.includes(search);
         const matchDomain = !domain || role.includes(domain) || skills.includes(domain);
-        return matchSearch && matchDomain;
+        const matchCollege = !collegeQuery || college.includes(collegeQuery);
+        return matchSearch && matchDomain && matchCollege;
     });
 
     if (filtered.length === 0) {
@@ -461,6 +524,10 @@ function render() {
                         <div class="person-name">${item.name}</div>
                         <div class="person-role">${role}</div>
                         <div class="person-company"><i class="fa-solid fa-building"></i> ${company} &bull; <i class="fa-solid fa-building-columns"></i> ${college}</div>
+                        ${userCollege && college.toLowerCase().includes(userCollege) ? 
+                            `<div style="display: inline-flex; align-items: center; gap: 5px; margin-top: 5px; background: rgba(16, 185, 129, 0.18); border: 1px solid #10b981; color: #34d399; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px;">
+                                <span>🏛️</span> Matches Your College (${college})
+                            </div>` : ''}
                     </div>
                 </div>
 

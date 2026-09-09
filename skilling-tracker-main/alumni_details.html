@@ -512,8 +512,13 @@
 let wantsToMentor = false;
 let selectedRating = 5.0;
 
-// Initialize email
+// Initialize email & prefill college if entered during login/signup
 const userEmail = localStorage.getItem("userEmail") || "";
+const savedCollege = localStorage.getItem("userCollege") || "";
+if (savedCollege) {
+    const colInput = document.getElementById("collegeName");
+    if (colInput) colInput.value = savedCollege;
+}
 if (userEmail) {
     document.getElementById("greetingEmail").textContent = userEmail;
     document.getElementById("mentorEmail").value = userEmail;

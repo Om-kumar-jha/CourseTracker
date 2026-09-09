@@ -522,17 +522,20 @@ def register_alumni(alumni: AlumniRegister):
         raise HTTPException(status_code=400, detail=str(e))
 
 @app.get("/api/alumni")
-def get_alumni(course: Optional[str] = None, search: Optional[str] = None):
+def get_alumni(course: Optional[str] = None, search: Optional[str] = None, college: Optional[str] = None):
     try:
         # Graduated Alumni Trail: only candidates who did not opt into active mentoring
         query = {"placed": True, "is_mentor": {"$ne": True}}
+        if college:
+            query["college"] = {"$regex": college, "$options": "i"}
         if course:
             query["course"] = {"$regex": course, "$options": "i"}
         if search:
             query["$or"] = [
                 {"name": {"$regex": search, "$options": "i"}},
                 {"company": {"$regex": search, "$options": "i"}},
-                {"job_role": {"$regex": search, "$options": "i"}}
+                {"job_role": {"$regex": search, "$options": "i"}},
+                {"college": {"$regex": search, "$options": "i"}}
             ]
         alumni = list(candidates_collection.find(query))
         return [serialize(a) for a in alumni]
