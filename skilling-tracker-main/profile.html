@@ -1,0 +1,1589 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Course Impact Tracker</title>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: "Segoe UI", Arial, sans-serif;
+        }
+
+        body {
+
+            min-height: 100vh;
+
+            background:
+                radial-gradient(
+                    circle at 10% 10%,
+                    #47245d,
+                    transparent 40%
+                ),
+                radial-gradient(
+                    circle at 90% 10%,
+                    #202c68,
+                    transparent 45%
+                ),
+                radial-gradient(
+                    circle at 50% 100%,
+                    #182b54,
+                    transparent 50%
+                ),
+                #0d1225;
+
+            color: white;
+
+            margin: 0;
+            padding: 0 0 40px 0;
+        }
+
+        /* =========================
+           MAIN CONTAINER
+        ========================= */
+
+        .container {
+
+            max-width: 850px;
+
+            margin: 30px auto;
+
+            background: rgba(255,255,255,0.07);
+
+            border: 1px solid rgba(255,255,255,0.15);
+
+            backdrop-filter: blur(20px);
+
+            border-radius: 25px;
+
+            padding: 35px;
+
+            box-shadow:
+                0 20px 50px rgba(0,0,0,0.35);
+        }
+
+
+        /* =========================
+           HEADER
+        ========================= */
+
+        .header {
+
+            text-align: center;
+
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+
+            font-size: 28px;
+
+            margin-bottom: 8px;
+        }
+
+        .header p {
+
+            color: rgba(255,255,255,0.6);
+
+            font-size: 14px;
+        }
+
+
+        /* =========================
+           SECTION
+        ========================= */
+
+        .section {
+
+            margin-top: 25px;
+        }
+
+        .section h2 {
+
+            font-size: 19px;
+
+            margin-bottom: 18px;
+        }
+
+
+        /* =========================
+           FORM
+        ========================= */
+
+        .form-grid {
+
+            display: grid;
+
+            grid-template-columns:
+                repeat(2, 1fr);
+
+            gap: 18px;
+        }
+
+        .form-group {
+
+            display: flex;
+
+            flex-direction: column;
+        }
+
+        .form-group label {
+
+            font-size: 12px;
+
+            margin-bottom: 7px;
+
+            color: rgba(255,255,255,0.65);
+        }
+
+        .form-group input,
+        .form-group select {
+
+            padding: 13px;
+
+            border-radius: 10px;
+
+            border: 1px solid
+                rgba(255,255,255,0.18);
+
+            background:
+                rgba(255,255,255,0.06);
+
+            color: white;
+
+            outline: none;
+        }
+
+        .form-group select option {
+
+            background: #161c35;
+
+            color: white;
+        }
+
+
+        /* =========================
+           BUTTON
+        ========================= */
+
+        .primary-btn {
+
+            width: 100%;
+
+            margin-top: 25px;
+
+            padding: 14px;
+
+            border: none;
+
+            border-radius: 12px;
+
+            background:
+                linear-gradient(
+                    90deg,
+                    #6e5ce7,
+                    #416ee2
+                );
+
+            color: white;
+
+            font-size: 14px;
+
+            font-weight: 600;
+
+            cursor: pointer;
+        }
+
+        .primary-btn:hover {
+
+            opacity: 0.9;
+        }
+
+
+        /* =========================
+           COURSE LIST
+        ========================= */
+
+        .course-list {
+
+            margin-top: 15px;
+        }
+
+        .course-item {
+
+            display: flex;
+
+            justify-content: space-between;
+
+            align-items: center;
+
+            padding: 12px 15px;
+
+            margin-bottom: 8px;
+
+            background:
+                rgba(255,255,255,0.05);
+
+            border-radius: 10px;
+        }
+
+        .course-item button {
+
+            border: none;
+
+            background: #e05252;
+
+            color: white;
+
+            padding: 6px 10px;
+
+            border-radius: 7px;
+
+            cursor: pointer;
+        }
+
+
+        /* =========================
+           MODAL
+        ========================= */
+
+        .modal {
+
+            display: none;
+
+            position: fixed;
+
+            inset: 0;
+
+            background:
+                rgba(0,0,0,0.7);
+
+            justify-content: center;
+
+            align-items: center;
+
+            padding: 20px;
+        }
+
+        .modal-box {
+
+            width: 100%;
+
+            max-width: 500px;
+
+            background: #171d38;
+
+            border-radius: 20px;
+
+            padding: 30px;
+
+            box-shadow:
+                0 20px 60px rgba(0,0,0,0.5);
+        }
+
+        .modal-box h2 {
+
+            margin-bottom: 10px;
+        }
+
+        .modal-box p {
+
+            color: rgba(255,255,255,0.6);
+
+            font-size: 13px;
+
+            margin-bottom: 20px;
+        }
+
+
+        /* =========================
+           RATING
+        ========================= */
+
+        .stars {
+
+            display: flex;
+
+            justify-content: center;
+
+            gap: 10px;
+
+            margin: 20px 0;
+        }
+
+        .star {
+
+            font-size: 35px;
+
+            color: #555;
+
+            cursor: pointer;
+
+            transition: 0.2s;
+        }
+
+        .star.active {
+
+            color: gold;
+        }
+
+
+        textarea {
+
+            width: 100%;
+
+            height: 100px;
+
+            resize: none;
+
+            padding: 12px;
+
+            border-radius: 10px;
+
+            border: 1px solid
+                rgba(255,255,255,0.15);
+
+            background:
+                rgba(255,255,255,0.05);
+
+            color: white;
+
+            outline: none;
+        }
+
+
+        /* =========================
+           DASHBOARD
+        ========================= */
+
+        #dashboard {
+
+            display: block;
+        }
+
+        #profileSection {
+
+            display: none;
+        }
+
+        .dashboard-header {
+
+            display: flex;
+
+            justify-content: space-between;
+
+            align-items: center;
+
+            margin-bottom: 25px;
+        }
+
+        .dashboard-header h2 {
+
+            font-size: 24px;
+        }
+
+        .profile-card {
+
+            background:
+                rgba(255,255,255,0.06);
+
+            border-radius: 15px;
+
+            padding: 20px;
+
+            margin-bottom: 25px;
+        }
+
+        .profile-card p {
+
+            color: rgba(255,255,255,0.65);
+
+            margin: 7px 0;
+
+            font-size: 13px;
+        }
+
+
+        /* =========================
+           COURSE CARDS
+        ========================= */
+
+        .course-grid {
+
+            display: grid;
+
+            grid-template-columns:
+                repeat(2,1fr);
+
+            gap: 15px;
+        }
+
+        .course-card {
+
+            background:
+                rgba(255,255,255,0.06);
+
+            border:
+                1px solid
+                rgba(255,255,255,0.12);
+
+            border-radius: 15px;
+
+            padding: 18px;
+        }
+
+        .course-card h3 {
+
+            font-size: 16px;
+
+            margin-bottom: 10px;
+        }
+
+        .rating {
+
+            color: gold;
+
+            font-weight: bold;
+        }
+
+        .course-card p {
+
+            color:
+                rgba(255,255,255,0.55);
+
+            font-size: 12px;
+
+            margin-top: 7px;
+        }
+
+
+        /* =========================
+           MOBILE
+        ========================= */
+
+        @media(max-width:600px) {
+
+            body {
+
+                padding: 12px;
+            }
+
+            .container {
+
+                padding: 22px 17px;
+            }
+
+            .form-grid {
+
+                grid-template-columns: 1fr;
+            }
+
+            .course-grid {
+
+                grid-template-columns: 1fr;
+            }
+
+            .header h1 {
+
+                font-size: 23px;
+            }
+
+            .dashboard-header {
+
+                flex-direction: column;
+
+                align-items: flex-start;
+
+                gap: 8px;
+            }
+        }
+
+    </style>
+
+</head>
+
+
+<body>
+
+<!-- GLOBAL NAVIGATION BAR WITH CHATGPT-STYLE MENU & PROFILE ICON -->
+<nav id="unified-navbar" style="position: sticky; top: 0; left: 0; width: 100%; background: #0f172a; border-bottom: 1px solid #1e293b; display: flex; align-items: center; justify-content: space-between; padding: 10px 24px; box-sizing: border-box; z-index: 9999; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; box-shadow: 0 4px 20px rgba(0,0,0,0.3);">
+    <!-- TOP LEFT: 3-line hamburger, My Profile icon, and Brand -->
+    <div style="display: flex; align-items: center; gap: 12px;">
+        <!-- Three-line icon like in ChatGPT -->
+        <button id="sidebarToggleBtn" onclick="toggleSidebarMenu()" aria-label="Open Features Menu" title="Features Menu" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: #f1f5f9; width: 38px; height: 38px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s ease;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+        </button>
+
+        <!-- My Profile Icon (directs to profile page) -->
+        <a href="profile.html" id="myProfileNavBtn" title="My Profile - View Profile Details" style="display: flex; align-items: center; gap: 8px; background: rgba(37, 99, 235, 0.15); border: 1px solid rgba(59, 130, 246, 0.4); color: #93c5fd; padding: 6px 13px; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600; transition: all 0.2s ease;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            <span>My Profile</span>
+        </a>
+
+        <!-- CourseTracker Brand -->
+        <a href="profile.html" style="display: flex; align-items: center; gap: 8px; text-decoration: none; margin-left: 6px;">
+            <span style="font-size: 20px;">🎓</span>
+            <span style="color: #ffffff; font-weight: 700; font-size: 17px; letter-spacing: 0.5px;">CourseTracker</span>
+        </a>
+    </div>
+
+    <!-- TOP RIGHT: Logout -->
+    <div>
+        <a href="index1.html" onclick="localStorage.removeItem('userLoggedIn')" style="color: #f87171; text-decoration: none; font-size: 13px; font-weight: 600; padding: 6px 14px; border: 1px solid rgba(248, 113, 113, 0.4); border-radius: 6px; transition: 0.2s; display: inline-flex; align-items: center; gap: 6px;">🚪 Logout</a>
+    </div>
+</nav>
+
+<!-- CHATGPT-STYLE SLIDING SIDEBAR DRAWER (USER DATA ONLY - NO REGISTRATION / VERIFICATION / CHECK-IN) -->
+<div id="sidebarBackdrop" onclick="toggleSidebarMenu()" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); backdrop-filter: blur(4px); z-index: 10000; transition: opacity 0.3s ease;"></div>
+
+<aside id="sidebarDrawer" style="position: fixed; top: 0; left: -340px; width: 320px; height: 100vh; background: #0f172a; border-right: 1px solid #1e293b; z-index: 10001; transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; box-shadow: 15px 0 40px rgba(0,0,0,0.6); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+    <!-- Drawer Header with ChatGPT style -->
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 20px; border-bottom: 1px solid #1e293b; background: #0b1120;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <span style="font-size: 22px;">🎓</span>
+            <div>
+                <div style="color: #ffffff; font-weight: 700; font-size: 15px;">CourseTracker</div>
+                <div style="color: #64748b; font-size: 11px;">User Data &amp; Insights</div>
+            </div>
+        </div>
+        <button onclick="toggleSidebarMenu()" aria-label="Close Menu" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #94a3b8; width: 32px; height: 32px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#94a3b8'">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+        </button>
+    </div>
+
+    <!-- My Profile Quick Card inside Menu -->
+    <a href="profile.html" style="display: flex; align-items: center; gap: 12px; margin: 14px 14px 6px; padding: 12px; background: rgba(37, 99, 235, 0.1); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 10px; text-decoration: none; transition: 0.2s;" onmouseover="this.style.background='rgba(37,99,235,0.2)'" onmouseout="this.style.background='rgba(37,99,235,0.1)'">
+        <div style="width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #2563eb, #7c3aed); display: flex; align-items: center; justify-content: center; color: #ffffff; flex-shrink: 0;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+        </div>
+        <div style="overflow: hidden;">
+            <div id="drawerProfileName" style="color: #f1f5f9; font-weight: 600; font-size: 13.5px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;">My Profile</div>
+            <div style="color: #93c5fd; font-size: 11px;">View Profile Details &rarr;</div>
+        </div>
+    </a>
+
+    <!-- Feature Items: Data to Show User Only -->
+    <div style="flex: 1; overflow-y: auto; padding: 8px 12px;">
+        <div style="font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.8px; color: #64748b; padding: 10px 10px 6px; font-weight: 700;">Data &amp; Insights</div>
+
+        <!-- 1. Course Recommendation (LINKS DIRECTLY TO courses.html) -->
+        <a href="courses.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">📚</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Course Recommendation</div>
+                <div style="font-size: 11px; color: #94a3b8;">Personalized course &amp; skill matches</div>
+            </div>
+        </a>
+
+        <!-- 2. Analysis -->
+        <a href="admin.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">📊</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Analysis</div>
+                <div style="font-size: 11px; color: #94a3b8;">Outcomes, completion &amp; wage statistics</div>
+            </div>
+        </a>
+
+        <!-- 3. Candidate Lifecycle Journey -->
+        <a href="journey.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">🚀</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Candidate Journey</div>
+                <div style="font-size: 11px; color: #94a3b8;">5-Stage progression &amp; retention trail</div>
+            </div>
+        </a>
+
+        <!-- 4. AI Career Advisor & Jobs -->
+        <a href="career.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">💼</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">AI Career &amp; Jobs</div>
+                <div style="font-size: 11px; color: #94a3b8;">Skill gap analysis &amp; job matching</div>
+            </div>
+        </a>
+
+        <!-- 5. Alumni & Mentors -->
+        <a href="alumni.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">🤝</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Alumni &amp; Mentors</div>
+                <div style="font-size: 11px; color: #94a3b8;">Community directory &amp; network</div>
+            </div>
+        </a>
+
+        <!-- 6. Course Impact Scoring -->
+        <a href="policymaker.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">🏛️</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Course Impact Scoring</div>
+                <div style="font-size: 11px; color: #94a3b8;">Ratings &amp; effectiveness benchmarks</div>
+            </div>
+        </a>
+
+        <!-- 7. Scholarships & Sponsorship Fund -->
+        <a href="donation.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">⛓️</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Scholarships &amp; Fund</div>
+                <div style="font-size: 11px; color: #94a3b8;">Transparent student grant ledger</div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Drawer Footer -->
+    <div style="padding: 14px 16px; border-top: 1px solid #1e293b; background: #0b1120;">
+        <a href="index1.html" onclick="localStorage.removeItem('userLoggedIn')" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px; background: rgba(248, 113, 113, 0.1); border: 1px solid rgba(248, 113, 113, 0.3); color: #f87171; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600; box-sizing: border-box; transition: 0.2s;">
+            <span>🚪</span> Logout
+        </a>
+    </div>
+</aside>
+
+<script>
+function toggleSidebarMenu() {
+    var drawer = document.getElementById('sidebarDrawer');
+    var backdrop = document.getElementById('sidebarBackdrop');
+    if (!drawer || !backdrop) return;
+    if (drawer.style.left === '0px') {
+        drawer.style.left = '-340px';
+        backdrop.style.display = 'none';
+    } else {
+        drawer.style.left = '0px';
+        backdrop.style.display = 'block';
+    }
+}
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        var drawer = document.getElementById('sidebarDrawer');
+        var backdrop = document.getElementById('sidebarBackdrop');
+        if (drawer && drawer.style.left === '0px') {
+            drawer.style.left = '-340px';
+            backdrop.style.display = 'none';
+        }
+    }
+});
+(function() {
+    var email = localStorage.getItem('userEmail');
+    if (email) {
+        var nameElem = document.getElementById('drawerProfileName');
+        if (nameElem) nameElem.textContent = email;
+        var btn = document.getElementById('myProfileNavBtn');
+        if (btn) btn.title = 'Logged in as: ' + email;
+    }
+})();
+</script>
+
+<div class="container">
+
+
+    <!-- =========================
+         PROFILE SETUP
+    ========================= -->
+
+    <div id="profileSection" style="display: none; margin-bottom: 30px; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 16px; padding: 24px;">
+
+        <div class="header" style="margin-bottom: 20px;">
+
+            <h1 style="font-size: 22px;">
+                Update Profile &amp; Preferences
+            </h1>
+
+            <p style="font-size: 13px; color: #94a3b8;">
+                Update your education level, graduation year, and completed courses.
+            </p>
+
+        </div>
+
+
+        <div class="section">
+
+            <h2>
+                Basic Information
+            </h2>
+
+
+            <div class="form-grid">
+
+
+                <div class="form-group">
+
+                    <label>
+                        Age
+                    </label>
+
+                    <input
+                        type="number"
+                        id="age"
+                        min="15"
+                        max="80"
+                        placeholder="Enter your age"
+                    >
+
+                </div>
+
+
+                <div class="form-group">
+
+                    <label>
+                        Gender
+                    </label>
+
+                    <select id="gender">
+
+                        <option value="">
+                            Select
+                        </option>
+
+                        <option>
+                            Male
+                        </option>
+
+                        <option>
+                            Female
+                        </option>
+
+                        <option>
+                            Prefer not to say
+                        </option>
+
+                    </select>
+
+                </div>
+
+
+                <div class="form-group">
+
+                    <label>
+                        Year of Graduation
+                    </label>
+
+                    <input
+                        type="number"
+                        id="graduationYear"
+                        placeholder="e.g. 2027"
+                    >
+
+                </div>
+
+
+                <div class="form-group">
+
+                    <label>
+                        Education Level
+                    </label>
+
+                    <select id="education">
+
+                        <option>
+                            Select
+                        </option>
+
+                        <option>
+                            Class 10
+                        </option>
+
+                        <option>
+                            Class 12
+                        </option>
+
+                        <option>
+                            Diploma
+                        </option>
+
+                        <option>
+                            Undergraduate
+                        </option>
+
+                        <option>
+                            Postgraduate
+                        </option>
+
+                    </select>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- =========================
+             COURSES
+        ========================= -->
+
+        <div class="section">
+
+            <h2>
+                Completed Courses
+            </h2>
+
+            <p
+                style="
+                color:rgba(255,255,255,.55);
+                font-size:12px;
+                "
+            >
+                Add the courses you have completed.
+                You will be asked to review each course.
+            </p>
+
+
+            <div
+                id="courseList"
+                class="course-list"
+            ></div>
+
+
+            <button
+                class="primary-btn"
+                onclick="openCourseModal()"
+            >
+                + Add Completed Course
+            </button>
+
+
+            <button
+                class="primary-btn"
+                onclick="finishProfile()"
+            >
+                💾 Save &amp; Update Profile
+            </button>
+            <button
+                type="button"
+                onclick="toggleEditProfile()"
+                style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); color: white; padding: 12px 20px; border-radius: 10px; cursor: pointer; margin-left: 10px; font-weight: 600;"
+            >
+                Cancel
+            </button>
+
+        </div>
+
+    </div>
+
+
+
+    <!-- =========================
+         MY PROFILE DETAILS
+    ========================= -->
+    <div id="profileViewSection">
+        <div class="dashboard-header" style="margin-bottom: 22px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 16px;">
+            <div>
+                <h2 style="font-size: 24px; color: #ffffff; margin: 0 0 6px 0; display: flex; align-items: center; gap: 10px;">
+                    <span style="font-size: 22px;">👤</span> My Profile Details
+                </h2>
+                <div style="color: #94a3b8; font-size: 13px;">Verified Candidate Record &amp; Account Information</div>
+            </div>
+            <button onclick="toggleEditProfile()" style="background: rgba(37, 99, 235, 0.15); border: 1px solid rgba(59, 130, 246, 0.4); color: #93c5fd; padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: all 0.2s ease;">
+                <span>✏️</span> Edit Profile Details
+            </button>
+        </div>
+
+        <div id="profileInfo" class="profile-card"></div>
+    </div>
+
+
+</div>
+
+
+
+<!-- =========================
+     COURSE FEEDBACK MODAL
+========================= -->
+
+<div
+    id="courseModal"
+    class="modal"
+>
+
+    <div class="modal-box">
+
+        <h2>
+            Course Feedback
+        </h2>
+
+        <p>
+            Enter the course you completed and
+            tell other learners how useful it was.
+        </p>
+
+
+        <div class="form-group">
+
+            <label>
+                Course Name
+            </label>
+
+            <input
+                type="text"
+                id="courseName"
+                placeholder="e.g. Python for Data Science"
+            >
+
+        </div>
+
+
+        <div class="form-group">
+
+            <label>
+                Year Completed
+            </label>
+
+            <input
+                type="number"
+                id="courseYear"
+                placeholder="e.g. 2025"
+            >
+
+        </div>
+
+
+        <p
+            style="
+            margin-top:20px;
+            margin-bottom:5px;
+            "
+        >
+            Rate this course out of 5
+        </p>
+
+
+        <div class="stars">
+
+            <span
+                class="star"
+                onclick="setRating(1)"
+            >
+                ★
+            </span>
+
+            <span
+                class="star"
+                onclick="setRating(2)"
+            >
+                ★
+            </span>
+
+            <span
+                class="star"
+                onclick="setRating(3)"
+            >
+                ★
+            </span>
+
+            <span
+                class="star"
+                onclick="setRating(4)"
+            >
+                ★
+            </span>
+
+            <span
+                class="star"
+                onclick="setRating(5)"
+            >
+                ★
+            </span>
+
+        </div>
+
+
+        <textarea
+            id="feedback"
+            placeholder="Was this course useful for your career? Share your experience..."
+        ></textarea>
+
+
+        <button
+            class="primary-btn"
+            onclick="saveCourse()"
+        >
+            Save Course Review
+        </button>
+
+    </div>
+
+</div>
+
+
+
+<script>
+
+
+    /* =========================
+       DATA
+    ========================= */
+
+    let courses = [];
+
+    let selectedRating = 0;
+
+
+    /* =========================
+       OPEN MODAL
+    ========================= */
+
+    function openCourseModal() {
+
+        document
+            .getElementById("courseModal")
+            .style.display = "flex";
+
+    }
+
+
+    /* =========================
+       RATING
+    ========================= */
+
+    function setRating(rating) {
+
+        selectedRating = rating;
+
+        const stars =
+            document.querySelectorAll(".star");
+
+        stars.forEach(
+            (star,index) => {
+
+                if(index < rating) {
+
+                    star.classList.add("active");
+
+                } else {
+
+                    star.classList.remove("active");
+
+                }
+
+            }
+        );
+
+    }
+
+
+    /* =========================
+       SAVE COURSE
+    ========================= */
+
+    function saveCourse() {
+
+        const name =
+            document
+            .getElementById("courseName")
+            .value
+            .trim();
+
+        const year =
+            document
+            .getElementById("courseYear")
+            .value;
+
+        const feedback =
+            document
+            .getElementById("feedback")
+            .value
+            .trim();
+
+
+        if(!name) {
+
+            alert("Please enter the course name.");
+
+            return;
+        }
+
+
+        if(!year) {
+
+            alert("Please enter the completion year.");
+
+            return;
+        }
+
+
+        if(selectedRating === 0) {
+
+            alert("Please give a rating.");
+
+            return;
+        }
+
+
+        courses.push({
+
+            name:name,
+
+            year:year,
+
+            rating:selectedRating,
+
+            feedback:feedback
+
+        });
+
+
+        displayCourses();
+
+
+        /* Clear modal */
+
+        document
+            .getElementById("courseName")
+            .value = "";
+
+        document
+            .getElementById("courseYear")
+            .value = "";
+
+        document
+            .getElementById("feedback")
+            .value = "";
+
+        selectedRating = 0;
+
+        document
+            .querySelectorAll(".star")
+            .forEach(
+                star =>
+                star.classList.remove("active")
+            );
+
+
+        document
+            .getElementById("courseModal")
+            .style.display = "none";
+
+    }
+
+
+    /* =========================
+       DISPLAY COMPLETED COURSES
+    ========================= */
+
+    function displayCourses() {
+
+        const list =
+            document.getElementById("courseList");
+
+        list.innerHTML = "";
+
+
+        courses.forEach(
+            (course,index) => {
+
+                const item =
+                    document.createElement("div");
+
+                item.className =
+                    "course-item";
+
+
+                item.innerHTML = `
+
+                    <div>
+
+                        <strong>
+                            ${course.name}
+                        </strong>
+
+                        <br>
+
+                        <small
+                            style="
+                            color:rgba(255,255,255,.5);
+                            "
+                        >
+                            Completed: ${course.year}
+                            |
+                            Rating: ${course.rating}/5
+                        </small>
+
+                    </div>
+
+                    <button
+                        onclick="removeCourse(${index})"
+                    >
+                        Remove
+                    </button>
+
+                `;
+
+
+                list.appendChild(item);
+
+            }
+        );
+
+    }
+
+
+    /* =========================
+       REMOVE COURSE
+    ========================= */
+
+    function removeCourse(index) {
+
+        courses.splice(index,1);
+
+        displayCourses();
+
+    }
+
+
+    /* =========================
+       FINISH PROFILE
+    ========================= */
+
+    function finishProfile() {
+
+        const age =
+            document
+            .getElementById("age")
+            .value;
+
+        const gender =
+            document
+            .getElementById("gender")
+            .value;
+
+        const graduation =
+            document
+            .getElementById("graduationYear")
+            .value;
+
+        const education =
+            document
+            .getElementById("education")
+            .value;
+
+
+        if(!age ||
+           !gender ||
+           !graduation ||
+           education === "Select") {
+
+            alert(
+                "Please complete your basic information."
+            );
+
+            return;
+        }
+
+
+        if(courses.length === 0) {
+
+            alert(
+                "Please add at least one completed course."
+            );
+
+            return;
+        }
+
+
+        localStorage.setItem("userAge", age);
+        localStorage.setItem("userGender", gender);
+        localStorage.setItem("userGraduation", graduation);
+        localStorage.setItem("userEducation", education);
+
+        const profileSec = document.getElementById("profileSection");
+        if (profileSec) profileSec.style.display = "none";
+        const profileView = document.getElementById("profileViewSection");
+        if (profileView) profileView.style.display = "block";
+
+        renderUserProfile();
+    }
+
+
+    /* =========================
+       DEMO COURSE DATABASE
+    ========================= */
+
+    const availableCourses = [
+
+        {
+            name:
+                "Python for Data Science",
+
+            rating:
+                4.7,
+
+            reviews:
+                128
+        },
+
+        {
+            name:
+                "Full Stack Web Development",
+
+            rating:
+                4.5,
+
+            reviews:
+                96
+        },
+
+        {
+            name:
+                "Data Analytics with SQL",
+
+            rating:
+                4.8,
+
+            reviews:
+                153
+        },
+
+        {
+            name:
+                "Machine Learning Fundamentals",
+
+            rating:
+                4.6,
+
+            reviews:
+                112
+        },
+
+        {
+            name:
+                "Cloud Computing",
+
+            rating:
+                4.3,
+
+            reviews:
+                84
+        },
+
+        {
+            name:
+                "Cyber Security Fundamentals",
+
+            rating:
+                4.4,
+
+            reviews:
+                71
+        }
+
+    ];
+
+
+    /* =========================
+       RECOMMENDATIONS
+    ========================= */
+
+    function showRecommendations() {
+
+        const completed =
+            courses.map(
+                course =>
+                course.name.toLowerCase()
+            );
+
+
+        const recommended =
+            availableCourses
+            .filter(
+                course =>
+                !completed.includes(
+                    course.name.toLowerCase()
+                )
+            )
+            .sort(
+                (a,b) =>
+                b.rating - a.rating
+            );
+
+
+        const container =
+            document
+            .getElementById("recommendations");
+
+
+        container.innerHTML = "";
+
+
+        recommended.forEach(
+            course => {
+
+                const card =
+                    document.createElement("div");
+
+                card.className =
+                    "course-card";
+
+
+                card.innerHTML = `
+
+                    <h3>
+                        ${course.name}
+                    </h3>
+
+                    <div class="rating">
+                        ★ ${course.rating}/5
+                    </div>
+
+                    <p>
+                        Based on ${course.reviews}
+                        learner reviews
+                    </p>
+
+                    <p>
+                        Recommended because
+                        learners rated this course highly.
+                    </p>
+
+                `;
+
+
+                container.appendChild(card);
+
+            }
+        );
+
+    }
+
+
+        /* =========================
+       USER PROFILE RENDERING (DYNAMIC LOGIN DATA)
+    ========================= */
+    function renderUserProfile() {
+        const email = localStorage.getItem("userEmail") || "candidate@coursetracker.gov.in";
+        const category = localStorage.getItem("userCategory") || "fresher";
+        const isAlumni = category === "alumni";
+        const college = localStorage.getItem("userCollege") || (isAlumni ? "Government ITI Centre" : "National Skill Training Institute");
+        const degree = localStorage.getItem("userDegree") || (isAlumni ? "Certified Graduate" : "Full Stack & Data Skilling");
+        const company = localStorage.getItem("userCompany") || (isAlumni ? "Verified Industry Member" : "Seeking Placement");
+        const jobRole = localStorage.getItem("userJobRole") || (isAlumni ? "Alumni Professional" : "Student Learner");
+        const graduation = localStorage.getItem("userGraduation") || (isAlumni ? "2024" : "2025");
+        const education = localStorage.getItem("userEducation") || (isAlumni ? "Graduated / Employed" : "Undergraduate (ITI / Technical)");
+
+        // Derive name from storage or email
+        let cleanName = localStorage.getItem("userName");
+        if (!cleanName && email) {
+            const handle = email.split('@')[0];
+            const namePart = handle.replace(/[0-9_.-]+$/, '');
+            cleanName = namePart ? namePart.charAt(0).toUpperCase() + namePart.slice(1) : "Candidate";
+        }
+        cleanName = cleanName || "Candidate";
+
+        // Candidate ID
+        let candidateId = localStorage.getItem("candidateId");
+        if (!candidateId) {
+            candidateId = "CT-" + new Date().getFullYear() + "-" + Math.floor(1000 + Math.random() * 9000);
+            localStorage.setItem("candidateId", candidateId);
+        }
+
+        const initials = cleanName.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'CT';
+
+        // Update drawer profile name
+        const drawerName = document.getElementById("drawerProfileName");
+        if (drawerName) drawerName.textContent = email;
+
+        const profileInfo = document.getElementById("profileInfo");
+        if (profileInfo) {
+            profileInfo.innerHTML = `
+                <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 18px; margin-bottom: 18px;">
+                    <div style="display: flex; align-items: center; gap: 16px;">
+                        <div style="width: 58px; height: 58px; border-radius: 50%; background: linear-gradient(135deg, ${isAlumni ? '#10b981, #2563eb' : '#2563eb, #7c3aed'}); display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; color: #ffffff; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4); flex-shrink: 0;">
+                            ${initials}
+                        </div>
+                        <div>
+                            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                <h3 style="font-size: 20px; font-weight: 700; color: #ffffff; margin: 0;">${cleanName}</h3>
+                                ${isAlumni ? 
+                                    '<span style="background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); font-size: 11px; font-weight: 700; padding: 2px 10px; border-radius: 999px;">🏛️ Verified Alumni</span>' : 
+                                    '<span style="background: rgba(37, 99, 235, 0.18); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.35); font-size: 11px; font-weight: 700; padding: 2px 10px; border-radius: 999px;">🎓 Registered Fresher</span>'}
+                            </div>
+                            <div style="color: #94a3b8; font-size: 13px; margin-top: 4px;">
+                                ${email} &bull; <span style="color: #60a5fa;">Active Session</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <button onclick="toggleEditProfile()" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); color: #93c5fd; padding: 8px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: 0.2s; display: flex; align-items: center; gap: 6px;" onmouseover="this.style.background='rgba(255,255,255,0.12)'" onmouseout="this.style.background='rgba(255,255,255,0.06)'">
+                            <span>✏️</span> Edit Profile Details
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Dynamic Candidate Details Grid -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px;">
+                    <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); padding: 12px 14px; border-radius: 10px;">
+                        <div style="font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">Candidate ID</div>
+                        <div style="font-size: 14px; color: #f1f5f9; font-weight: 600; margin-top: 4px;">${candidateId}</div>
+                    </div>
+                    <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); padding: 12px 14px; border-radius: 10px;">
+                        <div style="font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">User Category</div>
+                        <div style="font-size: 14px; color: ${isAlumni ? '#34d399' : '#60a5fa'}; font-weight: 600; margin-top: 4px;">${isAlumni ? 'Alumni Graduate' : 'Fresher Candidate'}</div>
+                    </div>
+                    <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); padding: 12px 14px; border-radius: 10px;">
+                        <div style="font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">${isAlumni ? 'College / Alma Mater' : 'Training Scheme'}</div>
+                        <div style="font-size: 14px; color: #f1f5f9; font-weight: 600; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${isAlumni ? college : 'PMKVY 4.0 Skilling'}">${isAlumni ? college : 'PMKVY 4.0 Skilling'}</div>
+                    </div>
+                    <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); padding: 12px 14px; border-radius: 10px;">
+                        <div style="font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">${isAlumni ? 'Completed Course & Rating' : 'Training Center'}</div>
+                        <div style="font-size: 14px; color: #f1f5f9; font-weight: 600; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${isAlumni ? (localStorage.getItem('userCourse') || degree) : 'Government ITI Centre'}">${isAlumni ? ((localStorage.getItem('userCourse') || degree) + ' (★ ' + (localStorage.getItem('userCourseRating') || '5.0') + '/5)') : 'Government ITI Centre'}</div>
+                    </div>
+                    <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); padding: 12px 14px; border-radius: 10px;">
+                        <div style="font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">${isAlumni ? 'Current Organization' : 'Education Status'}</div>
+                        <div style="font-size: 14px; color: #f1f5f9; font-weight: 600; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${isAlumni ? company : education}">${isAlumni ? company : education}</div>
+                    </div>
+                    <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); padding: 12px 14px; border-radius: 10px;">
+                        <div style="font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">${isAlumni ? 'Mentorship Status' : 'Graduation Year'}</div>
+                        <div style="font-size: 13.5px; color: ${isAlumni ? (localStorage.getItem('isMentor') === 'true' ? '#34d399' : '#94a3b8') : '#f1f5f9'}; font-weight: 600; margin-top: 4px;">${isAlumni ? (localStorage.getItem('isMentor') === 'true' ? '🤝 Active Mentor' : '🎓 Alumni Section Only') : graduation}</div>
+                    </div>
+                </div>
+            `;
+        }
+    }
+
+    function toggleEditProfile() {
+        var section = document.getElementById("profileSection");
+        if (!section) return;
+        if (section.style.display === "none" || getComputedStyle(section).display === "none") {
+            section.style.display = "block";
+            section.scrollIntoView({ behavior: 'smooth' });
+        } else {
+            section.style.display = "none";
+        }
+    }
+
+        /* =========================
+       INITIALIZATION
+    ========================= */
+    document.addEventListener("DOMContentLoaded", function() {
+        const editSection = document.getElementById("profileSection");
+        if (editSection) editSection.style.display = "none";
+        renderUserProfile();
+    });
+
+</script>
+
+</body>
+
+</html>

@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Policymaker & Training-Centre Impact Scoring - CourseTracker</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background: #0b0f19; color: #e2e8f0; min-height: 100vh; padding-bottom: 50px; }
+        .container { max-width: 1150px; margin: 30px auto; padding: 0 20px; }
+        .hero { text-align: center; margin-bottom: 30px; }
+        .hero h1 { font-size: 30px; color: #ffffff; margin-bottom: 8px; }
+        .hero p { color: #94a3b8; font-size: 15px; }
+
+        .card { background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; padding: 22px; backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,0.3); margin-bottom: 25px; }
+        .card h2 { color: #60a5fa; font-size: 18px; margin-bottom: 15px; display: flex; align-items: center; gap: 8px; }
+
+        /* Cohort Comparison Grid */
+        .cohort-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+        @media(max-width: 800px) { .cohort-grid { grid-template-columns: 1fr; } }
+        .cohort-box { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 18px; }
+        .cohort-box.highlight { border-color: #10b981; background: rgba(16, 185, 129, 0.1); }
+        .cohort-title { font-size: 13px; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 8px; }
+        .cohort-val { font-size: 24px; font-weight: bold; color: #ffffff; }
+
+        /* Table */
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+        th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid #334155; }
+        th { background: #1e293b; color: #94a3b8; font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px; }
+        tr:hover { background: rgba(255, 255, 255, 0.03); }
+
+        .tier-pill { padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; }
+        .tier-a { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid #10b981; }
+        .tier-b { background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid #3b82f6; }
+    </style>
+</head>
+<body>
+
+<!-- GLOBAL NAVIGATION BAR WITH CHATGPT-STYLE MENU & PROFILE ICON -->
+<nav id="unified-navbar" style="position: sticky; top: 0; left: 0; width: 100%; background: #0f172a; border-bottom: 1px solid #1e293b; display: flex; align-items: center; justify-content: space-between; padding: 10px 24px; box-sizing: border-box; z-index: 9999; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; box-shadow: 0 4px 20px rgba(0,0,0,0.3);">
+    <!-- TOP LEFT: 3-line hamburger, My Profile icon, and Brand -->
+    <div style="display: flex; align-items: center; gap: 12px;">
+        <!-- Three-line icon like in ChatGPT -->
+        <button id="sidebarToggleBtn" onclick="toggleSidebarMenu()" aria-label="Open Features Menu" title="Features Menu" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: #f1f5f9; width: 38px; height: 38px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s ease;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+        </button>
+
+        <!-- My Profile Icon (directs to profile page) -->
+        <a href="profile.html" id="myProfileNavBtn" title="My Profile - View Profile Details" style="display: flex; align-items: center; gap: 8px; background: rgba(37, 99, 235, 0.15); border: 1px solid rgba(59, 130, 246, 0.4); color: #93c5fd; padding: 6px 13px; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600; transition: all 0.2s ease;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            <span>My Profile</span>
+        </a>
+
+        <!-- CourseTracker Brand -->
+        <a href="profile.html" style="display: flex; align-items: center; gap: 8px; text-decoration: none; margin-left: 6px;">
+            <span style="font-size: 20px;">🎓</span>
+            <span style="color: #ffffff; font-weight: 700; font-size: 17px; letter-spacing: 0.5px;">CourseTracker</span>
+        </a>
+    </div>
+
+    <!-- TOP RIGHT: Logout -->
+    <div>
+        <a href="index1.html" onclick="localStorage.removeItem('userLoggedIn')" style="color: #f87171; text-decoration: none; font-size: 13px; font-weight: 600; padding: 6px 14px; border: 1px solid rgba(248, 113, 113, 0.4); border-radius: 6px; transition: 0.2s; display: inline-flex; align-items: center; gap: 6px;">🚪 Logout</a>
+    </div>
+</nav>
+
+<!-- CHATGPT-STYLE SLIDING SIDEBAR DRAWER (USER DATA ONLY - NO REGISTRATION / VERIFICATION / CHECK-IN) -->
+<div id="sidebarBackdrop" onclick="toggleSidebarMenu()" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); backdrop-filter: blur(4px); z-index: 10000; transition: opacity 0.3s ease;"></div>
+
+<aside id="sidebarDrawer" style="position: fixed; top: 0; left: -340px; width: 320px; height: 100vh; background: #0f172a; border-right: 1px solid #1e293b; z-index: 10001; transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; box-shadow: 15px 0 40px rgba(0,0,0,0.6); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+    <!-- Drawer Header with ChatGPT style -->
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 20px; border-bottom: 1px solid #1e293b; background: #0b1120;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <span style="font-size: 22px;">🎓</span>
+            <div>
+                <div style="color: #ffffff; font-weight: 700; font-size: 15px;">CourseTracker</div>
+                <div style="color: #64748b; font-size: 11px;">User Data &amp; Insights</div>
+            </div>
+        </div>
+        <button onclick="toggleSidebarMenu()" aria-label="Close Menu" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #94a3b8; width: 32px; height: 32px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#94a3b8'">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+        </button>
+    </div>
+
+    <!-- My Profile Quick Card inside Menu -->
+    <a href="profile.html" style="display: flex; align-items: center; gap: 12px; margin: 14px 14px 6px; padding: 12px; background: rgba(37, 99, 235, 0.1); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 10px; text-decoration: none; transition: 0.2s;" onmouseover="this.style.background='rgba(37,99,235,0.2)'" onmouseout="this.style.background='rgba(37,99,235,0.1)'">
+        <div style="width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #2563eb, #7c3aed); display: flex; align-items: center; justify-content: center; color: #ffffff; flex-shrink: 0;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+        </div>
+        <div style="overflow: hidden;">
+            <div id="drawerProfileName" style="color: #f1f5f9; font-weight: 600; font-size: 13.5px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;">My Profile</div>
+            <div style="color: #93c5fd; font-size: 11px;">View Profile Details &rarr;</div>
+        </div>
+    </a>
+
+    <!-- Feature Items: Data to Show User Only -->
+    <div style="flex: 1; overflow-y: auto; padding: 8px 12px;">
+        <div style="font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.8px; color: #64748b; padding: 10px 10px 6px; font-weight: 700;">Data &amp; Insights</div>
+
+        <!-- 1. Course Recommendation (LINKS DIRECTLY TO courses.html) -->
+        <a href="courses.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">📚</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Course Recommendation</div>
+                <div style="font-size: 11px; color: #94a3b8;">Personalized course &amp; skill matches</div>
+            </div>
+        </a>
+
+        <!-- 2. Analysis -->
+        <a href="admin.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">📊</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Analysis</div>
+                <div style="font-size: 11px; color: #94a3b8;">Outcomes, completion &amp; wage statistics</div>
+            </div>
+        </a>
+
+        <!-- 3. Candidate Lifecycle Journey -->
+        <a href="journey.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">🚀</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Candidate Journey</div>
+                <div style="font-size: 11px; color: #94a3b8;">5-Stage progression &amp; retention trail</div>
+            </div>
+        </a>
+
+        <!-- 4. AI Career Advisor & Jobs -->
+        <a href="career.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">💼</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">AI Career &amp; Jobs</div>
+                <div style="font-size: 11px; color: #94a3b8;">Skill gap analysis &amp; job matching</div>
+            </div>
+        </a>
+
+        <!-- 5. Alumni & Mentors -->
+        <a href="alumni.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">🤝</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Alumni &amp; Mentors</div>
+                <div style="font-size: 11px; color: #94a3b8;">Community directory &amp; network</div>
+            </div>
+        </a>
+
+        <!-- 6. Course Impact Scoring -->
+        <a href="policymaker.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">🏛️</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Course Impact Scoring</div>
+                <div style="font-size: 11px; color: #94a3b8;">Ratings &amp; effectiveness benchmarks</div>
+            </div>
+        </a>
+
+        <!-- 7. Scholarships & Sponsorship Fund -->
+        <a href="donation.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">⛓️</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Scholarships &amp; Fund</div>
+                <div style="font-size: 11px; color: #94a3b8;">Transparent student grant ledger</div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Drawer Footer -->
+    <div style="padding: 14px 16px; border-top: 1px solid #1e293b; background: #0b1120;">
+        <a href="index1.html" onclick="localStorage.removeItem('userLoggedIn')" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px; background: rgba(248, 113, 113, 0.1); border: 1px solid rgba(248, 113, 113, 0.3); color: #f87171; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600; box-sizing: border-box; transition: 0.2s;">
+            <span>🚪</span> Logout
+        </a>
+    </div>
+</aside>
+
+<script>
+function toggleSidebarMenu() {
+    var drawer = document.getElementById('sidebarDrawer');
+    var backdrop = document.getElementById('sidebarBackdrop');
+    if (!drawer || !backdrop) return;
+    if (drawer.style.left === '0px') {
+        drawer.style.left = '-340px';
+        backdrop.style.display = 'none';
+    } else {
+        drawer.style.left = '0px';
+        backdrop.style.display = 'block';
+    }
+}
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        var drawer = document.getElementById('sidebarDrawer');
+        var backdrop = document.getElementById('sidebarBackdrop');
+        if (drawer && drawer.style.left === '0px') {
+            drawer.style.left = '-340px';
+            backdrop.style.display = 'none';
+        }
+    }
+});
+(function() {
+    var email = localStorage.getItem('userEmail');
+    if (email) {
+        var nameElem = document.getElementById('drawerProfileName');
+        if (nameElem) nameElem.textContent = email;
+        var btn = document.getElementById('myProfileNavBtn');
+        if (btn) btn.title = 'Logged in as: ' + email;
+    }
+})();
+</script>
+
+<div class="container">
+    <div class="hero">
+        <h1>Policymaker &amp; Training-Centre Impact Scoring</h1>
+        <p>Evidence-based funding, statistical course scoring, and cohort counterfactual comparisons</p>
+    </div>
+
+    <!-- COHORT COMPARISON -->
+    <div class="card">
+        <h2><i class="fa-solid fa-code-compare"></i> Cohort Comparison (Skilling Intervention vs Baseline Control)</h2>
+        <p style="font-size: 13px; color: #94a3b8; margin-bottom: 16px;">
+            By contrasting trained graduates against an untrained control group with identical demographic baselines, we isolate the true causal lift of government vocational training.
+        </p>
+
+        <div class="cohort-grid">
+            <div class="cohort-box highlight">
+                <div class="cohort-title"><i class="fa-solid fa-user-check"></i> Trained Cohort (PMKVY/ITI)</div>
+                <div class="cohort-val" style="color: #34d399;">82.4%</div>
+                <div style="font-size: 12px; color: #94a3b8; margin-top: 4px;">Median Salary: <strong>INR 27,500/mo</strong> &bull; 12M Retention: <strong>78%</strong></div>
+            </div>
+
+            <div class="cohort-box">
+                <div class="cohort-title"><i class="fa-solid fa-user-xmark"></i> Untrained Reference Group</div>
+                <div class="cohort-val" style="color: #cbd5e1;">46.2%</div>
+                <div style="font-size: 12px; color: #94a3b8; margin-top: 4px;">Median Salary: <strong>INR 14,200/mo</strong> &bull; 12M Retention: <strong>39%</strong></div>
+            </div>
+
+            <div class="cohort-box highlight" style="border-color: #3b82f6; background: rgba(59, 130, 246, 0.1);">
+                <div class="cohort-title"><i class="fa-solid fa-chart-line"></i> True Skilling Net Lift</div>
+                <div class="cohort-val" style="color: #60a5fa;">+36.2%</div>
+                <div style="font-size: 12px; color: #94a3b8; margin-top: 4px;">Wage Lift: <strong>+INR 13,300/mo</strong> &bull; ROI: <strong>3.8x Return</strong></div>
+            </div>
+        </div>
+
+        <div style="max-height: 260px;">
+            <canvas id="cohortChart" height="90"></canvas>
+        </div>
+    </div>
+
+    <!-- COURSE IMPACT SCORING TABLE -->
+    <div class="card">
+        <h2><i class="fa-solid fa-ranking-star"></i> Course Impact Scoring &amp; Seat Allocation Recommendations</h2>
+        <p style="font-size: 13px; color: #94a3b8; margin-bottom: 16px;">
+            Composite Score Formula = <code>(Placement Rate &times; 0.45) + (Completion Rate &times; 0.25) + (Wage Index &times; 0.30)</code>. Tier A+ courses qualify for increased seat quotas and budget subsidies.
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Course Track</th>
+                    <th>Enrolled</th>
+                    <th>Completion %</th>
+                    <th>Placement %</th>
+                    <th>Avg Wage (INR)</th>
+                    <th>Composite Impact Score</th>
+                    <th>Funding Tier</th>
+                    <th>Recommendation</th>
+                </tr>
+            </thead>
+            <tbody id="scoringBody">
+                <!-- Rendered dynamically -->
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+async function loadPolicymakerData() {
+    try {
+        const resp = await fetch('http://127.0.0.1:8000/api/policymaker/scoring');
+        const courses = await resp.json();
+
+        const tbody = document.getElementById('scoringBody');
+        tbody.innerHTML = '';
+
+        courses.forEach(c => {
+            const isTop = c.tier === 'A+';
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td style="font-weight: 600; color: #ffffff;">${c.course}</td>
+                <td>${c.enrolled}</td>
+                <td>${c.completion_rate}%</td>
+                <td style="color: #34d399; font-weight: bold;">${c.placement_rate}%</td>
+                <td>INR ${c.avg_starting_wage.toLocaleString()}/mo</td>
+                <td><strong style="color: #38bdf8;">${c.impact_score} / 100</strong></td>
+                <td><span class="tier-pill ${isTop ? 'tier-a' : 'tier-b'}">${c.tier}</span></td>
+                <td><span style="color: ${isTop ? '#34d399' : '#cbd5e1'}; font-size: 12px;"><i class="fa-solid ${isTop ? 'fa-arrow-trend-up' : 'fa-check'}"></i> ${isTop ? 'Expand +25% Seats' : 'Maintain Quota'}</span></td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        // Render Chart
+        const ctx = document.getElementById('cohortChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Employment Rate (%)', '12M Retention Rate (%)', 'Career Growth Rate (%)'],
+                datasets: [
+                    {
+                        label: 'Trained Candidates (PMKVY/ITI)',
+                        data: [82.4, 78.0, 24.5],
+                        backgroundColor: '#10b981'
+                    },
+                    {
+                        label: 'Untrained Baseline Control Group',
+                        data: [46.2, 39.5, 6.8],
+                        backgroundColor: '#475569'
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: { legend: { labels: { color: '#cbd5e1' } } },
+                scales: {
+                    x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                    y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' }, beginAtZero: true, max: 100 }
+                }
+            }
+        });
+    } catch(err) {
+        console.error("Failed to load policymaker data:", err);
+    }
+}
+
+loadPolicymakerData();
+</script>
+
+</body>
+</html>

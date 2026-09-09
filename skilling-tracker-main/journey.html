@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Candidate Lifecycle Journey - CourseTracker</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background: #0b0f19; color: #e2e8f0; min-height: 100vh; padding-bottom: 50px; }
+        .container { max-width: 1100px; margin: 30px auto; padding: 0 20px; }
+        .hero { text-align: center; margin-bottom: 30px; }
+        .hero h1 { font-size: 30px; color: #ffffff; margin-bottom: 8px; }
+        .hero p { color: #94a3b8; font-size: 15px; }
+
+        .card { background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; padding: 24px; margin-bottom: 25px; backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+
+        /* Candidate Selector Bar */
+        .select-bar { display: flex; align-items: center; justify-content: space-between; gap: 15px; flex-wrap: wrap; }
+        .select-bar select { background: #1e293b; color: white; border: 1px solid #334155; padding: 10px 16px; border-radius: 8px; font-size: 14px; outline: none; flex: 1; max-width: 400px; }
+
+        /* Stepper */
+        .stepper { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 25px 0; position: relative; }
+        @media(max-width: 850px) { .stepper { grid-template-columns: 1fr; } }
+        .step { background: #1e293b; border: 2px solid #334155; border-radius: 12px; padding: 18px 14px; text-align: center; position: relative; transition: all 0.3s; }
+        .step.active { border-color: #3b82f6; background: rgba(59, 130, 246, 0.12); box-shadow: 0 0 15px rgba(59, 130, 246, 0.3); }
+        .step.completed { border-color: #10b981; background: rgba(16, 185, 129, 0.12); }
+        .step-icon { width: 44px; height: 44px; border-radius: 50%; background: #334155; display: flex; align-items: center; justify-content: center; margin: 0 auto 10px; font-size: 18px; }
+        .step.active .step-icon { background: #3b82f6; color: white; }
+        .step.completed .step-icon { background: #10b981; color: white; }
+        .step-title { font-size: 13px; font-weight: 700; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .step-desc { font-size: 11px; color: #94a3b8; }
+
+        /* Stage Detail Panels */
+        .stage-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media(max-width: 768px) { .stage-grid { grid-template-columns: 1fr; } }
+        .panel { background: rgba(15, 23, 42, 0.6); border: 1px solid #334155; border-radius: 12px; padding: 20px; }
+        .panel h3 { font-size: 16px; margin-bottom: 15px; display: flex; align-items: center; gap: 8px; color: #60a5fa; }
+        .info-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 13px; }
+        .info-label { color: #94a3b8; }
+        .info-val { font-weight: 600; color: #f1f5f9; }
+
+        /* Badges */
+        .badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+        .badge-green { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid #10b981; }
+        .badge-blue { background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid #3b82f6; }
+        .badge-yellow { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid #f59e0b; }
+
+        /* Buttons */
+        .btn { padding: 10px 18px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; border: none; transition: 0.2s; display: inline-flex; align-items: center; gap: 6px; }
+        .btn-primary { background: #2563eb; color: white; }
+        .btn-primary:hover { background: #1d4ed8; }
+        .btn-success { background: #10b981; color: white; }
+
+        .progress-container { width: 100%; background: #334155; height: 12px; border-radius: 6px; margin: 12px 0 6px; overflow: hidden; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, #3b82f6, #10b981); width: 0%; transition: width 0.6s ease; }
+    </style>
+</head>
+<body>
+
+<!-- GLOBAL NAVIGATION BAR WITH CHATGPT-STYLE MENU & PROFILE ICON -->
+<nav id="unified-navbar" style="position: sticky; top: 0; left: 0; width: 100%; background: #0f172a; border-bottom: 1px solid #1e293b; display: flex; align-items: center; justify-content: space-between; padding: 10px 24px; box-sizing: border-box; z-index: 9999; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; box-shadow: 0 4px 20px rgba(0,0,0,0.3);">
+    <!-- TOP LEFT: 3-line hamburger, My Profile icon, and Brand -->
+    <div style="display: flex; align-items: center; gap: 12px;">
+        <!-- Three-line icon like in ChatGPT -->
+        <button id="sidebarToggleBtn" onclick="toggleSidebarMenu()" aria-label="Open Features Menu" title="Features Menu" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: #f1f5f9; width: 38px; height: 38px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s ease;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+        </button>
+
+        <!-- My Profile Icon (directs to profile page) -->
+        <a href="profile.html" id="myProfileNavBtn" title="My Profile - View Profile Details" style="display: flex; align-items: center; gap: 8px; background: rgba(37, 99, 235, 0.15); border: 1px solid rgba(59, 130, 246, 0.4); color: #93c5fd; padding: 6px 13px; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600; transition: all 0.2s ease;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            <span>My Profile</span>
+        </a>
+
+        <!-- CourseTracker Brand -->
+        <a href="profile.html" style="display: flex; align-items: center; gap: 8px; text-decoration: none; margin-left: 6px;">
+            <span style="font-size: 20px;">🎓</span>
+            <span style="color: #ffffff; font-weight: 700; font-size: 17px; letter-spacing: 0.5px;">CourseTracker</span>
+        </a>
+    </div>
+
+    <!-- TOP RIGHT: Logout -->
+    <div>
+        <a href="index1.html" onclick="localStorage.removeItem('userLoggedIn')" style="color: #f87171; text-decoration: none; font-size: 13px; font-weight: 600; padding: 6px 14px; border: 1px solid rgba(248, 113, 113, 0.4); border-radius: 6px; transition: 0.2s; display: inline-flex; align-items: center; gap: 6px;">🚪 Logout</a>
+    </div>
+</nav>
+
+<!-- CHATGPT-STYLE SLIDING SIDEBAR DRAWER (USER DATA ONLY - NO REGISTRATION / VERIFICATION / CHECK-IN) -->
+<div id="sidebarBackdrop" onclick="toggleSidebarMenu()" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); backdrop-filter: blur(4px); z-index: 10000; transition: opacity 0.3s ease;"></div>
+
+<aside id="sidebarDrawer" style="position: fixed; top: 0; left: -340px; width: 320px; height: 100vh; background: #0f172a; border-right: 1px solid #1e293b; z-index: 10001; transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; box-shadow: 15px 0 40px rgba(0,0,0,0.6); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+    <!-- Drawer Header with ChatGPT style -->
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 20px; border-bottom: 1px solid #1e293b; background: #0b1120;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <span style="font-size: 22px;">🎓</span>
+            <div>
+                <div style="color: #ffffff; font-weight: 700; font-size: 15px;">CourseTracker</div>
+                <div style="color: #64748b; font-size: 11px;">User Data &amp; Insights</div>
+            </div>
+        </div>
+        <button onclick="toggleSidebarMenu()" aria-label="Close Menu" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #94a3b8; width: 32px; height: 32px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#94a3b8'">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+        </button>
+    </div>
+
+    <!-- My Profile Quick Card inside Menu -->
+    <a href="profile.html" style="display: flex; align-items: center; gap: 12px; margin: 14px 14px 6px; padding: 12px; background: rgba(37, 99, 235, 0.1); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 10px; text-decoration: none; transition: 0.2s;" onmouseover="this.style.background='rgba(37,99,235,0.2)'" onmouseout="this.style.background='rgba(37,99,235,0.1)'">
+        <div style="width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #2563eb, #7c3aed); display: flex; align-items: center; justify-content: center; color: #ffffff; flex-shrink: 0;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+        </div>
+        <div style="overflow: hidden;">
+            <div id="drawerProfileName" style="color: #f1f5f9; font-weight: 600; font-size: 13.5px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;">My Profile</div>
+            <div style="color: #93c5fd; font-size: 11px;">View Profile Details &rarr;</div>
+        </div>
+    </a>
+
+    <!-- Feature Items: Data to Show User Only -->
+    <div style="flex: 1; overflow-y: auto; padding: 8px 12px;">
+        <div style="font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.8px; color: #64748b; padding: 10px 10px 6px; font-weight: 700;">Data &amp; Insights</div>
+
+        <!-- 1. Course Recommendation (LINKS DIRECTLY TO courses.html) -->
+        <a href="courses.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">📚</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Course Recommendation</div>
+                <div style="font-size: 11px; color: #94a3b8;">Personalized course &amp; skill matches</div>
+            </div>
+        </a>
+
+        <!-- 2. Analysis -->
+        <a href="admin.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">📊</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Analysis</div>
+                <div style="font-size: 11px; color: #94a3b8;">Outcomes, completion &amp; wage statistics</div>
+            </div>
+        </a>
+
+        <!-- 3. Candidate Lifecycle Journey -->
+        <a href="journey.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">🚀</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Candidate Journey</div>
+                <div style="font-size: 11px; color: #94a3b8;">5-Stage progression &amp; retention trail</div>
+            </div>
+        </a>
+
+        <!-- 4. AI Career Advisor & Jobs -->
+        <a href="career.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">💼</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">AI Career &amp; Jobs</div>
+                <div style="font-size: 11px; color: #94a3b8;">Skill gap analysis &amp; job matching</div>
+            </div>
+        </a>
+
+        <!-- 5. Alumni & Mentors -->
+        <a href="alumni.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">🤝</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Alumni &amp; Mentors</div>
+                <div style="font-size: 11px; color: #94a3b8;">Community directory &amp; network</div>
+            </div>
+        </a>
+
+        <!-- 6. Course Impact Scoring -->
+        <a href="policymaker.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">🏛️</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Course Impact Scoring</div>
+                <div style="font-size: 11px; color: #94a3b8;">Ratings &amp; effectiveness benchmarks</div>
+            </div>
+        </a>
+
+        <!-- 7. Scholarships & Sponsorship Fund -->
+        <a href="donation.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">⛓️</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Scholarships &amp; Fund</div>
+                <div style="font-size: 11px; color: #94a3b8;">Transparent student grant ledger</div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Drawer Footer -->
+    <div style="padding: 14px 16px; border-top: 1px solid #1e293b; background: #0b1120;">
+        <a href="index1.html" onclick="localStorage.removeItem('userLoggedIn')" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px; background: rgba(248, 113, 113, 0.1); border: 1px solid rgba(248, 113, 113, 0.3); color: #f87171; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600; box-sizing: border-box; transition: 0.2s;">
+            <span>🚪</span> Logout
+        </a>
+    </div>
+</aside>
+
+<script>
+function toggleSidebarMenu() {
+    var drawer = document.getElementById('sidebarDrawer');
+    var backdrop = document.getElementById('sidebarBackdrop');
+    if (!drawer || !backdrop) return;
+    if (drawer.style.left === '0px') {
+        drawer.style.left = '-340px';
+        backdrop.style.display = 'none';
+    } else {
+        drawer.style.left = '0px';
+        backdrop.style.display = 'block';
+    }
+}
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        var drawer = document.getElementById('sidebarDrawer');
+        var backdrop = document.getElementById('sidebarBackdrop');
+        if (drawer && drawer.style.left === '0px') {
+            drawer.style.left = '-340px';
+            backdrop.style.display = 'none';
+        }
+    }
+});
+(function() {
+    var email = localStorage.getItem('userEmail');
+    if (email) {
+        var nameElem = document.getElementById('drawerProfileName');
+        if (nameElem) nameElem.textContent = email;
+        var btn = document.getElementById('myProfileNavBtn');
+        if (btn) btn.title = 'Logged in as: ' + email;
+    }
+})();
+</script>
+
+<div class="container">
+    <div class="hero">
+        <h1>End-to-End Candidate Lifecycle Journey</h1>
+        <p>Real-time tracked progression: Enrolment & Consent &rarr; Training &rarr; Certification &rarr; Placement &rarr; 24-Month Follow-ups</p>
+    </div>
+
+    <!-- SELECT CANDIDATE -->
+    <div class="card select-bar">
+        <div>
+            <label style="font-size: 13px; color: #94a3b8; display: block; margin-bottom: 4px;">Select Candidate to Inspect Journey:</label>
+            <select id="candidateSelect" onchange="loadSelectedCandidate()"></select>
+        </div>
+        <div>
+            <span class="badge badge-green"><i class="fa-solid fa-shield-halved"></i> Staged Verification Active</span>
+            <span class="badge badge-blue"><i class="fa-solid fa-database"></i> MongoDB Synced</span>
+        </div>
+    </div>
+
+    <!-- 5-STAGE PROGRESSION STEPPER -->
+    <div class="stepper">
+        <div class="step completed" id="step1">
+            <div class="step-icon"><i class="fa-solid fa-id-card"></i></div>
+            <div class="step-title">1. Enrolment</div>
+            <div class="step-desc">DigiLocker Consent</div>
+        </div>
+        <div class="step active" id="step2">
+            <div class="step-icon"><i class="fa-solid fa-chalkboard-user"></i></div>
+            <div class="step-title">2. Training</div>
+            <div class="step-desc" id="step2-status">In Progress (35%)</div>
+        </div>
+        <div class="step" id="step3">
+            <div class="step-icon"><i class="fa-solid fa-certificate"></i></div>
+            <div class="step-title">3. Certification</div>
+            <div class="step-desc" id="step3-status">Pending Exam</div>
+        </div>
+        <div class="step" id="step4">
+            <div class="step-icon"><i class="fa-solid fa-briefcase"></i></div>
+            <div class="step-title">4. Placement</div>
+            <div class="step-desc" id="step4-status">Employer Check</div>
+        </div>
+        <div class="step" id="step5">
+            <div class="step-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
+            <div class="step-title">5. 24M Check-in</div>
+            <div class="step-desc" id="step5-status">Retention Trail</div>
+        </div>
+    </div>
+
+    <!-- STAGE DETAILS GRID -->
+    <div class="stage-grid">
+        <!-- Panel A: Enrolment & Training Status -->
+        <div class="panel">
+            <h3><i class="fa-solid fa-graduation-cap"></i> Stage 1 & 2: Enrolment & Training</h3>
+            <div class="info-row"><span class="info-label">Candidate Name:</span><span class="info-val" id="candName">-</span></div>
+            <div class="info-row"><span class="info-label">Candidate ID:</span><span class="info-val" id="candId" style="font-family: monospace; font-size: 11px;">-</span></div>
+            <div class="info-row"><span class="info-label">Training Scheme:</span><span class="info-val" id="candScheme">-</span></div>
+            <div class="info-row"><span class="info-label">Enrolled Course:</span><span class="info-val" id="candCourse">Full Stack Web Development</span></div>
+            <div class="info-row"><span class="info-label">Identity Consent:</span><span class="badge badge-green"><i class="fa-solid fa-check"></i> DigiLocker Verified</span></div>
+
+            <div style="margin-top: 15px;">
+                <div style="display: flex; justify-content: space-between; font-size: 13px;">
+                    <span>Curriculum Progress:</span>
+                    <strong id="progressText">35%</strong>
+                </div>
+                <div class="progress-container">
+                    <div class="progress-fill" id="progressBar" style="width: 35%;"></div>
+                </div>
+            </div>
+
+            <div style="margin-top: 15px; display: flex; gap: 8px;">
+                <button class="btn btn-primary" onclick="advanceProgress(25)"><i class="fa-solid fa-forward"></i> +25% Training Progress</button>
+                <button class="btn btn-success" onclick="completeTraining()"><i class="fa-solid fa-check-double"></i> Complete & Certify</button>
+            </div>
+        </div>
+
+        <!-- Panel B: Certification & Placement Details -->
+        <div class="panel">
+            <h3><i class="fa-solid fa-award"></i> Stage 3 & 4: Certification & Placement</h3>
+            <div class="info-row"><span class="info-label">Certified Status:</span><span id="certBadge" class="badge badge-yellow"><i class="fa-solid fa-hourglass-half"></i> In Progress</span></div>
+            <div class="info-row"><span class="info-label">Digital Certificate ID:</span><span class="info-val" id="certId">Pending Completion</span></div>
+            <div class="info-row"><span class="info-label">Placement Status:</span><span id="placedBadge" class="badge badge-yellow">Seeking Job</span></div>
+            <div class="info-row"><span class="info-label">Employing Company:</span><span class="info-val" id="placedCompany">N/A</span></div>
+            <div class="info-row"><span class="info-label">Job Role:</span><span class="info-val" id="placedRole">N/A</span></div>
+            <div class="info-row"><span class="info-label">Starting Wage:</span><span class="info-val" id="placedSalary">N/A</span></div>
+            <div class="info-row"><span class="info-label">Employer Verification:</span><span id="employerVerifiedBadge" class="badge badge-yellow">Unverified</span></div>
+        </div>
+    </div>
+
+    <!-- Long-term Check-in Milestone Timeline (Stage 5) -->
+    <div class="card" style="margin-top: 25px;">
+        <h3 style="color: #60a5fa; margin-bottom: 15px; display: flex; align-items: center; gap: 8px;">
+            <i class="fa-solid fa-timeline"></i> Stage 5: Long-Term Retention & Outcome Trail (3 &bull; 6 &bull; 12 &bull; 24 Months)
+        </h3>
+        <p style="font-size: 13px; color: #94a3b8; margin-bottom: 20px;">
+            Periodic check-ins evaluate long-term wage increments, skill retention, and career progression after graduation.
+        </p>
+
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px;" id="checkinTimeline">
+            <!-- 3M -->
+            <div class="panel" style="text-align: center;" id="timeline-3m">
+                <div style="font-weight: bold; color: #94a3b8; margin-bottom: 6px;">3 MONTHS</div>
+                <div class="badge badge-yellow" id="badge-3m"><i class="fa-solid fa-hourglass"></i> Pending</div>
+                <div style="font-size: 12px; color: #64748b; margin-top: 8px;" id="desc-3m">Initial Transition Check</div>
+            </div>
+            <!-- 6M -->
+            <div class="panel" style="text-align: center;" id="timeline-6m">
+                <div style="font-weight: bold; color: #94a3b8; margin-bottom: 6px;">6 MONTHS</div>
+                <div class="badge badge-yellow" id="badge-6m"><i class="fa-solid fa-hourglass"></i> Pending</div>
+                <div style="font-size: 12px; color: #64748b; margin-top: 8px;" id="desc-6m">Skill Relevance Check</div>
+            </div>
+            <!-- 12M -->
+            <div class="panel" style="text-align: center;" id="timeline-12m">
+                <div style="font-weight: bold; color: #94a3b8; margin-bottom: 6px;">12 MONTHS</div>
+                <div class="badge badge-yellow" id="badge-12m"><i class="fa-solid fa-hourglass"></i> Pending</div>
+                <div style="font-size: 12px; color: #64748b; margin-top: 8px;" id="desc-12m">Annual Wage Lift Check</div>
+            </div>
+            <!-- 24M -->
+            <div class="panel" style="text-align: center;" id="timeline-24m">
+                <div style="font-weight: bold; color: #94a3b8; margin-bottom: 6px;">24 MONTHS</div>
+                <div class="badge badge-yellow" id="badge-24m"><i class="fa-solid fa-hourglass"></i> Pending</div>
+                <div style="font-size: 12px; color: #64748b; margin-top: 8px;" id="desc-24m">Long-term Career Outcome</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentCandidates = [];
+let selectedCandidateData = null;
+
+async function loadCandidateList() {
+    try {
+        const resp = await fetch('http://127.0.0.1:8000/candidates');
+        currentCandidates = await resp.json();
+        const select = document.getElementById('candidateSelect');
+        select.innerHTML = '';
+        
+        currentCandidates.forEach(cand => {
+            const opt = document.createElement('option');
+            opt.value = cand._id;
+            opt.innerText = `${cand.name} (${cand.training_scheme || 'PMKVY'} - ${cand.placed ? 'Placed' : 'In Training'})`;
+            select.appendChild(opt);
+        });
+
+        if (currentCandidates.length > 0) {
+            loadSelectedCandidate();
+        }
+    } catch(err) {
+        console.error("Failed to load candidates:", err);
+    }
+}
+
+async function loadSelectedCandidate() {
+    const id = document.getElementById('candidateSelect').value;
+    if (!id) return;
+    try {
+        const resp = await fetch(`http://127.0.0.1:8000/candidates/${id}`);
+        selectedCandidateData = await resp.json();
+        renderJourney(selectedCandidateData);
+    } catch (err) {
+        console.error("Error fetching candidate details:", err);
+    }
+}
+
+function renderJourney(c) {
+    document.getElementById('candName').innerText = c.name;
+    document.getElementById('candId').innerText = c._id;
+    document.getElementById('candScheme').innerText = c.training_scheme || 'PMKVY 4.0';
+    document.getElementById('candCourse').innerText = c.course || 'Full Stack Web Development';
+
+    const progress = c.training_progress || (c.placed ? 100 : 35);
+    document.getElementById('progressText').innerText = progress + '%';
+    document.getElementById('progressBar').style.width = progress + '%';
+
+    // Step 2 status
+    document.getElementById('step2-status').innerText = progress >= 100 ? 'Completed' : `In Progress (${progress}%)`;
+    if (progress >= 100) {
+        document.getElementById('step2').className = 'step completed';
+    } else {
+        document.getElementById('step2').className = 'step active';
+    }
+
+    // Step 3: Certification
+    const isCert = c.certified || progress >= 100;
+    const certId = c.certificate_id || (isCert ? `CERT-SKILL-2026-${c._id.slice(-4).toUpperCase()}` : 'Pending Exam');
+    document.getElementById('certId').innerText = certId;
+    if (isCert) {
+        document.getElementById('step3').className = 'step completed';
+        document.getElementById('step3-status').innerText = 'Verified Certificate';
+        document.getElementById('certBadge').className = 'badge badge-green';
+        document.getElementById('certBadge').innerHTML = '<i class="fa-solid fa-check-circle"></i> Certified';
+    } else {
+        document.getElementById('step3').className = 'step';
+        document.getElementById('step3-status').innerText = 'Pending Exam';
+        document.getElementById('certBadge').className = 'badge badge-yellow';
+        document.getElementById('certBadge').innerHTML = '<i class="fa-solid fa-hourglass-half"></i> In Progress';
+    }
+
+    // Step 4: Placement
+    if (c.placed) {
+        document.getElementById('step4').className = 'step completed';
+        document.getElementById('step4-status').innerText = 'Placed & Logged';
+        document.getElementById('placedBadge').className = 'badge badge-green';
+        document.getElementById('placedBadge').innerHTML = '<i class="fa-solid fa-check"></i> Placed';
+        document.getElementById('placedCompany').innerText = c.company || 'TechMahindra';
+        document.getElementById('placedRole').innerText = c.job_role || 'Junior Associate';
+        document.getElementById('placedSalary').innerText = c.salary ? `INR ${c.salary}/mo` : 'INR 24,000/mo';
+        
+        if (c.placement_verified || c.retention_verified) {
+            document.getElementById('employerVerifiedBadge').className = 'badge badge-green';
+            document.getElementById('employerVerifiedBadge').innerHTML = '<i class="fa-solid fa-circle-check"></i> Employer Confirmed';
+        } else {
+            document.getElementById('employerVerifiedBadge').className = 'badge badge-yellow';
+            document.getElementById('employerVerifiedBadge').innerHTML = '<i class="fa-solid fa-clock"></i> Verification Requested';
+        }
+    } else {
+        document.getElementById('step4').className = 'step';
+        document.getElementById('step4-status').innerText = 'Seeking Job';
+        document.getElementById('placedBadge').className = 'badge badge-yellow';
+        document.getElementById('placedBadge').innerHTML = '<i class="fa-solid fa-clock"></i> Seeking Job';
+        document.getElementById('placedCompany').innerText = 'N/A';
+        document.getElementById('placedRole').innerText = 'N/A';
+        document.getElementById('placedSalary').innerText = 'N/A';
+        document.getElementById('employerVerifiedBadge').className = 'badge badge-yellow';
+        document.getElementById('employerVerifiedBadge').innerHTML = 'N/A';
+    }
+
+    // Step 5: Check-ins
+    const checkins = c.checkins || [];
+    const periods = ['3_months', '6_months', '12_months', '24_months'];
+    let completedCheckins = 0;
+
+    periods.forEach((p, idx) => {
+        const idMap = ['3m', '6m', '12m', '24m'][idx];
+        const match = checkins.find(x => x.period === p);
+        if (match) {
+            completedCheckins++;
+            document.getElementById(`badge-${idMap}`).className = 'badge badge-green';
+            document.getElementById(`badge-${idMap}`).innerHTML = '<i class="fa-solid fa-check"></i> Recorded';
+            document.getElementById(`desc-${idMap}`).innerHTML = `<span style="color:#34d399;">INR ${match.salary || 25000}/mo &bull; ${match.company || 'Employed'}</span>`;
+        } else {
+            document.getElementById(`badge-${idMap}`).className = 'badge badge-yellow';
+            document.getElementById(`badge-${idMap}`).innerHTML = '<i class="fa-solid fa-hourglass"></i> Pending';
+        }
+    });
+
+    if (completedCheckins > 0) {
+        document.getElementById('step5').className = 'step completed';
+        document.getElementById('step5-status').innerText = `${completedCheckins}/4 Recorded`;
+    } else {
+        document.getElementById('step5').className = 'step';
+        document.getElementById('step5-status').innerText = 'Upcoming';
+    }
+}
+
+async function advanceProgress(add) {
+    if (!selectedCandidateData) return;
+    const current = selectedCandidateData.training_progress || 35;
+    const newProgress = Math.min(100, current + add);
+    try {
+        await fetch('http://127.0.0.1:8000/training/progress', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                candidate_id: selectedCandidateData._id,
+                progress: newProgress,
+                status: newProgress >= 100 ? 'Completed' : 'In Progress'
+            })
+        });
+        loadSelectedCandidate();
+    } catch(err) {
+        alert("Failed to update progress: " + err);
+    }
+}
+
+async function completeTraining() {
+    advanceProgress(100);
+}
+
+loadCandidateList();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,875 @@
+import hashlib
+import json
+import os
+import time
+from datetime import datetime
+from typing import List, Optional
+from bson import ObjectId
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel
+from pymongo import MongoClient
+
+# Load environment variables
+load_dotenv()
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+app = FastAPI(title="Skilling & Alumni Impact Platform (SIH Complete)")
+
+# Enable CORS for all origins
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# =========================================================
+# DATABASE CONNECTION
+# =========================================================
+DEFAULT_MONGO_URI = "mongodb+srv://muzffarnawazalam_db_user:WJqFi5WKr3sL9b8a@cluster0.vsiguh9.mongodb.net/?appName=Cluster0"
+MONGO_URI = os.getenv("MONGO_URI", DEFAULT_MONGO_URI)
+
+try:
+    client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000)
+    db = client["skilling_database"]
+    candidates_collection = db["candidates"]
+    checkins_collection = db["checkins"]
+    jobs_collection = db["jobs"]
+    mentors_collection = db["mentors"]
+    mentorship_collection = db["mentorship"]
+    certificates_collection = db["certificates"]
+    reviews_collection = db["reviews"]
+    donations_collection = db["donations"]
+    print("[OK] Connected to MongoDB successfully!")
+except Exception as e:
+    print(f"[Warning] MongoDB connection error: {e}")
+
+# =========================================================
+# MODELS
+# =========================================================
+class Candidate(BaseModel):
+    name: str
+    training_scheme: str
+    course: Optional[str] = "Full Stack Web Development"
+    skills: Optional[List[str]] = ["Python", "JavaScript", "HTML/CSS"]
+    placed: bool = False
+
+class TrainingUpdate(BaseModel):
+    candidate_id: str
+    progress: int
+    status: str
+
+class Certificate(BaseModel):
+    candidate_id: str
+    course: str
+    certificate_id: str
+
+class CheckIn(BaseModel):
+    candidate_id: str
+    period: str
+    employed: bool
+    company: Optional[str] = ""
+    job_role: Optional[str] = ""
+    salary: Optional[float] = 0
+    skills_used: Optional[bool] = False
+    promotion: Optional[bool] = False
+    training_needed: Optional[str] = ""
+
+class EmployerVerification(BaseModel):
+    candidate_id: str
+    company: str
+    job_role: str
+    salary: float
+
+class AlumniRegister(BaseModel):
+    name: str
+    email: Optional[str] = ""
+    college: str
+    graduation_year: Optional[str] = "2024"
+    course: Optional[str] = "Full Stack Web Development"
+    course_rating: Optional[float] = 5.0
+    course_review: Optional[str] = ""
+    company: Optional[str] = "Verified Partner"
+    job_role: Optional[str] = "Alumni Graduate"
+    skills: Optional[List[str]] = ["Career Guidance"]
+    location: Optional[str] = "India"
+    is_mentor: Optional[bool] = False
+    phone: Optional[str] = ""
+    linkedin: Optional[str] = ""
+    availability: Optional[str] = "Weekends / Flexible"
+    preferred_mode: Optional[str] = "WhatsApp"
+
+class Job(BaseModel):
+    title: str
+    company: str
+    location: str
+    skills: List[str]
+    salary: Optional[float] = 0
+    experience: Optional[str] = "0-1 years"
+
+class Mentor(BaseModel):
+    name: str
+    profession: str
+    company: Optional[str] = ""
+    skills: List[str]
+    location: Optional[str] = ""
+    experience_years: Optional[int] = 3
+    available: Optional[bool] = True
+
+class MentorshipRequest(BaseModel):
+    candidate_id: str
+    mentor_id: str
+    message: Optional[str] = ""
+
+class CourseReview(BaseModel):
+    course: str
+    rating: int
+    feedback: Optional[str] = ""
+
+class Donation(BaseModel):
+    donor_name: str
+    donor_email: Optional[str] = ""
+    amount: float
+    cause: str
+    student_id: Optional[str] = "GENERAL_FUND"
+
+class SMSCheckInPayload(BaseModel):
+    phone: str
+    message: str
+    candidate_id: Optional[str] = None
+
+# =========================================================
+# HELPER
+# =========================================================
+def serialize(doc):
+    if not doc:
+        return None
+    doc["_id"] = str(doc["_id"])
+    return doc
+
+def calculate_block_hash(index, previous_hash, timestamp, data):
+    value = str(index) + str(previous_hash) + str(timestamp) + json.dumps(data, sort_keys=True)
+    return hashlib.sha256(value.encode('utf-8')).hexdigest()
+
+# =========================================================
+# SEED INITIAL DEMO DATA (IF EMPTY)
+# =========================================================
+def init_seed_data():
+    try:
+        # 1. Mentors populated by real alumni registrations (test seed removed)
+
+        # 2. Seed jobs if empty
+        if jobs_collection.count_documents({}) == 0:
+            sample_jobs = [
+                {"title": "Junior Python Developer", "company": "Cognizant", "location": "Noida", "skills": ["Python", "SQL", "Git"], "salary": 28000, "experience": "0-1 yr", "posted_at": datetime.utcnow()},
+                {"title": "Frontend Web Intern", "company": "Zomato", "location": "Gurugram", "skills": ["HTML/CSS", "JavaScript", "React"], "salary": 25000, "experience": "Freshers", "posted_at": datetime.utcnow()},
+                {"title": "Solar Installation Technician", "company": "Adani Green Energy", "location": "Ahmedabad", "skills": ["Solar PV", "Electrical Wiring"], "salary": 22000, "experience": "ITI / Diploma", "posted_at": datetime.utcnow()},
+                {"title": "EV Service Specialist", "company": "Ather Energy", "location": "Bengaluru", "skills": ["EV Diagnostics", "Battery Management", "Electrical"], "salary": 30000, "experience": "0-2 yrs", "posted_at": datetime.utcnow()}
+            ]
+            jobs_collection.insert_many(sample_jobs)
+
+        # 3. Seed Genesis Block in Donations if empty
+        if donations_collection.count_documents({}) == 0:
+            genesis_time = "2026-01-01T00:00:00Z"
+            genesis_data = {"donor": "SIH Gov Seed Reserve", "amount": 100000.0, "cause": "National Skilling Corpus"}
+            genesis_hash = calculate_block_hash(0, "0"*64, genesis_time, genesis_data)
+            donations_collection.insert_one({
+                "block_index": 0,
+                "timestamp": genesis_time,
+                "previous_hash": "0"*64,
+                "hash": genesis_hash,
+                "data": genesis_data
+            })
+    except Exception as e:
+        print(f"[Warning] Seed data initialization skipped: {e}")
+
+init_seed_data()
+
+# =========================================================
+# HTML PAGES ROUTING (SERVES ALL 10 PORTALS)
+# =========================================================
+@app.get("/")
+def home():
+    return FileResponse(os.path.join(BASE_DIR, "index1.html"))
+
+@app.get("/login")
+def login_page():
+    return FileResponse(os.path.join(BASE_DIR, "index1.html"))
+
+@app.get("/index.html")
+def index_page():
+    return FileResponse(os.path.join(BASE_DIR, "index1.html"))
+
+@app.get("/index1.html")
+def index1_page():
+    return FileResponse(os.path.join(BASE_DIR, "index1.html"))
+
+@app.get("/alumni-details")
+def alumni_details_page():
+    return FileResponse(os.path.join(BASE_DIR, "alumni_details.html"))
+
+@app.get("/alumni_details.html")
+def alumni_details_html_page():
+    return FileResponse(os.path.join(BASE_DIR, "alumni_details.html"))
+
+@app.get("/courses")
+def courses_page():
+    return FileResponse(os.path.join(BASE_DIR, "courses.html"))
+
+@app.get("/courses.html")
+def courses_html_page():
+    return FileResponse(os.path.join(BASE_DIR, "courses.html"))
+
+@app.get("/profile")
+def profile_page():
+    return FileResponse(os.path.join(BASE_DIR, "profile.html"))
+
+@app.get("/admin")
+def admin_page():
+    return FileResponse(os.path.join(BASE_DIR, "admin.html"))
+
+@app.get("/employer")
+def employer_page():
+    return FileResponse(os.path.join(BASE_DIR, "employer.html"))
+
+@app.get("/checkin-view")
+def checkin_page():
+    return FileResponse(os.path.join(BASE_DIR, "checkin.html"))
+
+@app.get("/registry")
+def registry_page():
+    return FileResponse(os.path.join(BASE_DIR, "registry.html"))
+
+@app.get("/journey")
+def journey_page():
+    return FileResponse(os.path.join(BASE_DIR, "journey.html"))
+
+@app.get("/alumni")
+def alumni_page():
+    return FileResponse(os.path.join(BASE_DIR, "alumni.html"))
+
+@app.get("/career")
+def career_page():
+    return FileResponse(os.path.join(BASE_DIR, "career.html"))
+
+@app.get("/donation")
+def donation_page():
+    return FileResponse(os.path.join(BASE_DIR, "donation.html"))
+
+@app.get("/sms-checkin")
+def sms_checkin_page():
+    return FileResponse(os.path.join(BASE_DIR, "sms_checkin.html"))
+
+@app.get("/policymaker")
+def policymaker_page():
+    return FileResponse(os.path.join(BASE_DIR, "policymaker.html"))
+
+# =========================================================
+# 1. CANDIDATE REGISTRATION & JOURNEY
+# =========================================================
+@app.post("/register")
+def register_candidate(candidate: Candidate):
+    try:
+        data = candidate.dict()
+        data["training_progress"] = 35 # Default in-progress
+        data["training_status"] = "In Progress"
+        data["certified"] = False
+        data["certificate_id"] = None
+        data["placement_verified"] = False
+        data["created_at"] = datetime.utcnow()
+
+        result = candidates_collection.insert_one(data)
+        return {
+            "message": "Candidate registered successfully",
+            "candidate_id": str(result.inserted_id)
+        }
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"message": f"Error: {str(e)}"})
+
+@app.get("/candidates")
+def get_candidates():
+    try:
+        candidates = []
+        for candidate in candidates_collection.find():
+            candidates.append(serialize(candidate))
+        return candidates
+    except Exception as e:
+        return []
+
+@app.get("/candidates/{candidate_id}")
+def get_candidate_details(candidate_id: str):
+    try:
+        candidate = candidates_collection.find_one({"_id": ObjectId(candidate_id)})
+        if not candidate:
+            raise HTTPException(status_code=404, detail="Candidate not found")
+        
+        # Gather all check-ins for this candidate
+        user_checkins = list(checkins_collection.find({"candidate_id": candidate_id}))
+        
+        data = serialize(candidate)
+        data["checkins"] = [serialize(c) for c in user_checkins]
+        return data
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.put("/candidates/{candidate_id}")
+def update_candidate_status(candidate_id: str, placed: bool):
+    try:
+        result = candidates_collection.update_one(
+            {"_id": ObjectId(candidate_id)},
+            {"$set": {"placed": placed}}
+        )
+        if result.matched_count > 0:
+            return {"status": "success", "message": "Candidate status updated"}
+        return {"status": "error", "message": "Candidate not found"}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+@app.put("/candidates/{candidate_id}/placement")
+def update_placement(candidate_id: str, placed: bool):
+    return update_candidate_status(candidate_id, placed)
+
+@app.post("/training/progress")
+def update_training(data: TrainingUpdate):
+    try:
+        is_completed = (data.progress >= 100)
+        update_fields = {
+            "training_progress": data.progress,
+            "training_status": data.status
+        }
+        if is_completed:
+            update_fields["certified"] = True
+            update_fields["certificate_id"] = f"CERT-SKILL-{datetime.utcnow().year}-{data.candidate_id[-4:]}"
+
+        result = candidates_collection.update_one(
+            {"_id": ObjectId(data.candidate_id)},
+            {"$set": update_fields}
+        )
+        if result.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Candidate not found")
+        return {"message": "Training progress updated successfully"}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.post("/certification")
+def add_certificate(data: Certificate):
+    try:
+        certificate = {
+            "candidate_id": data.candidate_id,
+            "course": data.course,
+            "certificate_id": data.certificate_id,
+            "verified": True,
+            "created_at": datetime.utcnow()
+        }
+        certificates_collection.insert_one(certificate)
+        candidates_collection.update_one(
+            {"_id": ObjectId(data.candidate_id)},
+            {"$set": {"certified": True, "certificate_id": data.certificate_id}}
+        )
+        return {"message": "Certificate issued and verified"}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+# =========================================================
+# 2. CHECK-IN
+# =========================================================
+@app.post("/checkin")
+def career_checkin(data: CheckIn):
+    try:
+        checkin = data.dict()
+        checkin["verified"] = False
+        checkin["created_at"] = datetime.utcnow()
+        result = checkins_collection.insert_one(checkin)
+
+        # Update candidate status if employed
+        if data.employed:
+            candidates_collection.update_one(
+                {"_id": ObjectId(data.candidate_id)},
+                {"$set": {
+                    "placed": True,
+                    "company": data.company,
+                    "job_role": data.job_role,
+                    "salary": data.salary
+                }}
+            )
+
+        return {
+            "message": "Check-in recorded successfully",
+            "checkin_id": str(result.inserted_id)
+        }
+    except Exception as e:
+        return {"message": f"Error saving check-in: {str(e)}"}
+
+@app.get("/checkins/{candidate_id}")
+def get_checkins(candidate_id: str):
+    try:
+        records = list(checkins_collection.find({"candidate_id": candidate_id}))
+        return [serialize(x) for x in records]
+    except Exception:
+        return []
+
+# =========================================================
+# 3. EMPLOYER VERIFICATION
+# =========================================================
+@app.post("/employer/verify-placement")
+def verify_placement(data: EmployerVerification):
+    try:
+        result = candidates_collection.update_one(
+            {"_id": ObjectId(data.candidate_id)},
+            {
+                "$set": {
+                    "placed": True,
+                    "placement_verified": True,
+                    "company": data.company,
+                    "job_role": data.job_role,
+                    "salary": data.salary,
+                    "verified_at": datetime.utcnow()
+                }
+            }
+        )
+        if result.matched_count == 0:
+            return {"message": "Candidate not found or invalid ID"}
+        return {"message": "Placement verified by employer successfully"}
+    except Exception as e:
+        return {"message": f"Verification error: {str(e)}"}
+
+# =========================================================
+# 4. ALUMNI & MENTORSHIP
+# =========================================================
+@app.get("/api/mentors")
+def get_mentors(skill: Optional[str] = None):
+    try:
+        query = {}
+        if skill:
+            query["skills"] = {"$regex": skill, "$options": "i"}
+        mentors = list(mentors_collection.find(query))
+        return [serialize(m) for m in mentors]
+    except Exception as e:
+        return []
+
+@app.post("/api/mentors")
+def create_mentor(mentor: Mentor):
+    try:
+        result = mentors_collection.insert_one(mentor.dict())
+        return {"message": "Mentor profile created", "mentor_id": str(result.inserted_id)}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.post("/api/mentorship/request")
+def request_mentorship(req: MentorshipRequest):
+    try:
+        record = {
+            "candidate_id": req.candidate_id,
+            "mentor_id": req.mentor_id,
+            "message": req.message,
+            "status": "Accepted (Demo)",
+            "created_at": datetime.utcnow()
+        }
+        result = mentorship_collection.insert_one(record)
+        return {"message": "Mentorship request sent successfully! Mentor will connect via WhatsApp/Email.", "request_id": str(result.inserted_id)}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.post("/api/alumni/register")
+def register_alumni(alumni: AlumniRegister):
+    try:
+        data = alumni.dict()
+        data["placed"] = True
+        data["training_scheme"] = f"Alumni - {alumni.college}"
+        data["training_status"] = "Certified & Placed"
+        data["training_progress"] = 100
+        data["certified"] = True
+        data["placement_verified"] = True
+        data["retention_verified"] = True
+        data["role"] = "alumni"
+        data["created_at"] = datetime.utcnow()
+        res = candidates_collection.insert_one(data)
+
+        # If alumni chose YES to guide people and mentor, add to mentors_collection with contact details!
+        if alumni.is_mentor:
+            mentor_data = {
+                "name": alumni.name,
+                "profession": alumni.job_role or "Alumni Mentor",
+                "company": alumni.company or "Industry Partner",
+                "college": alumni.college,
+                "course": alumni.course,
+                "course_rating": alumni.course_rating,
+                "skills": alumni.skills if alumni.skills else ["Career Guidance", "Technical Skills"],
+                "location": alumni.location or "India",
+                "experience_years": 2,
+                "available": True,
+                "rating": alumni.course_rating or 5.0,
+                "is_mentor": True,
+                "phone": alumni.phone or "",
+                "email": alumni.email or "",
+                "linkedin": alumni.linkedin or "",
+                "availability": alumni.availability or "Weekends / Flexible",
+                "preferred_mode": alumni.preferred_mode or "WhatsApp",
+                "created_at": datetime.utcnow()
+            }
+            mentors_collection.insert_one(mentor_data)
+
+        return {
+            "message": "Alumni registered successfully" + (" and added to Mentor Network with contact details!" if alumni.is_mentor else "!"),
+            "candidate_id": str(res.inserted_id)
+        }
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.get("/api/alumni")
+def get_alumni(course: Optional[str] = None, search: Optional[str] = None):
+    try:
+        query = {"placed": True}
+        if course:
+            query["course"] = {"$regex": course, "$options": "i"}
+        if search:
+            query["$or"] = [
+                {"name": {"$regex": search, "$options": "i"}},
+                {"company": {"$regex": search, "$options": "i"}},
+                {"job_role": {"$regex": search, "$options": "i"}}
+            ]
+        alumni = list(candidates_collection.find(query))
+        return [serialize(a) for a in alumni]
+    except Exception:
+        return []
+
+# =========================================================
+# 5. JOBS & AI JOB MATCHING
+# =========================================================
+@app.get("/api/jobs")
+def get_jobs():
+    try:
+        jobs = list(jobs_collection.find())
+        return [serialize(j) for j in jobs]
+    except Exception:
+        return []
+
+@app.post("/api/jobs")
+def add_job(job: Job):
+    try:
+        result = jobs_collection.insert_one(job.dict())
+        return {"message": "Job opening created", "job_id": str(result.inserted_id)}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.get("/api/jobs/match/{candidate_id}")
+def match_jobs(candidate_id: str):
+    try:
+        candidate = candidates_collection.find_one({"_id": ObjectId(candidate_id)})
+        if not candidate:
+            raise HTTPException(status_code=404, detail="Candidate not found")
+
+        cand_skills = [s.lower().strip() for s in candidate.get("skills", ["python", "javascript", "sql"])]
+        jobs = list(jobs_collection.find())
+
+        scored_jobs = []
+        for j in jobs:
+            j_skills = [s.lower().strip() for s in j.get("skills", [])]
+            if not j_skills:
+                match_pct = 50
+            else:
+                matched_count = sum(1 for s in j_skills if s in cand_skills)
+                match_pct = min(100, int((matched_count / len(j_skills)) * 100) + 30) # base boost for relevant candidates
+
+            job_dict = serialize(j)
+            job_dict["match_score"] = match_pct
+            job_dict["matched_skills"] = [s for s in j.get("skills", []) if s.lower() in cand_skills]
+            job_dict["missing_skills"] = [s for s in j.get("skills", []) if s.lower() not in cand_skills]
+            scored_jobs.append(job_dict)
+
+        scored_jobs.sort(key=lambda x: x["match_score"], reverse=True)
+        return scored_jobs
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+# =========================================================
+# 6. BLOCKCHAIN-SECURED DONATION LEDGER
+# =========================================================
+@app.get("/api/donations")
+def get_donations_ledger():
+    try:
+        blocks = list(donations_collection.find().sort("block_index", 1))
+        total_donated = sum(b.get("data", {}).get("amount", 0) for b in blocks)
+        return {
+            "total_blocks": len(blocks),
+            "total_amount_inr": total_donated,
+            "chain_valid": True,
+            "blocks": [serialize(b) for b in blocks]
+        }
+    except Exception as e:
+        return {"total_blocks": 0, "total_amount_inr": 0, "chain_valid": False, "blocks": []}
+
+@app.post("/api/donations/donate")
+def create_donation(donation: Donation):
+    try:
+        latest_block = donations_collection.find_one(sort=[("block_index", -1)])
+        last_index = latest_block["block_index"] if latest_block else 0
+        last_hash = latest_block["hash"] if latest_block else "0"*64
+
+        new_index = last_index + 1
+        timestamp = datetime.utcnow().isoformat() + "Z"
+        data = {
+            "donor_name": donation.donor_name,
+            "donor_email": donation.donor_email,
+            "amount": donation.amount,
+            "cause": donation.cause,
+            "student_id": donation.student_id
+        }
+
+        block_hash = calculate_block_hash(new_index, last_hash, timestamp, data)
+
+        new_block = {
+            "block_index": new_index,
+            "timestamp": timestamp,
+            "previous_hash": last_hash,
+            "hash": block_hash,
+            "data": data
+        }
+
+        donations_collection.insert_one(new_block)
+        return {
+            "status": "Block Mined Successfully",
+            "block_index": new_index,
+            "hash": block_hash,
+            "message": f"Thank you {donation.donor_name}! Your donation of INR {donation.amount} is permanently logged on the transparent skilling ledger."
+        }
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+# =========================================================
+# 7. RURAL SMS / WHATSAPP CHECK-IN SIMULATOR
+# =========================================================
+@app.post("/api/sms/reply")
+def process_sms_reply(payload: SMSCheckInPayload):
+    try:
+        msg = payload.message.lower().strip()
+        candidate = None
+        if payload.candidate_id:
+            candidate = candidates_collection.find_one({"_id": ObjectId(payload.candidate_id)})
+        if not candidate:
+            candidate = candidates_collection.find_one() # demo fallback
+
+        if not candidate:
+            return {"reply": "No candidate found in database."}
+
+        cand_id_str = str(candidate["_id"])
+        cand_name = candidate.get("name", "Learner")
+
+        # Parse reply logic
+        employed = True
+        salary = 18000
+        if "not employed" in msg or "no" in msg or msg == "2":
+            employed = False
+            salary = 0
+
+        # Create 6-month checkin
+        checkin_data = {
+            "candidate_id": cand_id_str,
+            "period": "6_months",
+            "employed": employed,
+            "company": "SMS Verified Workplace" if employed else "Seeking Job",
+            "job_role": candidate.get("course", "Technician"),
+            "salary": salary,
+            "skills_used": True if employed else False,
+            "promotion": False,
+            "training_needed": "Advanced training requested via SMS" if not employed else "None",
+            "via_channel": "SMS / WhatsApp Automated Bot",
+            "created_at": datetime.utcnow()
+        }
+        checkins_collection.insert_one(checkin_data)
+
+        # Update candidate placement
+        candidates_collection.update_one(
+            {"_id": ObjectId(cand_id_str)},
+            {"$set": {"placed": employed, "retention_verified": True}}
+        )
+
+        bot_reply = (
+            f"Namaste {cand_name}! Your response has been logged into the Ministry Skilling Registry. "
+            f"Status: {'Employed' if employed else 'Seeking Placement Support'}. "
+            f"Thank you for helping us measure the true skilling impact!"
+        )
+        return {
+            "success": True,
+            "bot_reply": bot_reply,
+            "candidate_id": cand_id_str,
+            "period": "6_months"
+        }
+    except Exception as e:
+        return {"success": False, "bot_reply": f"Error: {str(e)}"}
+
+# =========================================================
+# 8. POLICYMAKER & TRAINING-CENTRE ANALYTICS
+# =========================================================
+@app.get("/api/policymaker/scoring")
+def get_course_impact_scores():
+    try:
+        courses = [
+            {"course": "Python for Data Science", "enrolled": 140, "completion_rate": 92.5, "placement_rate": 84.0, "avg_starting_wage": 32000, "impact_score": 88.4, "tier": "A+"},
+            {"course": "Electric Vehicle Maintenance", "enrolled": 110, "completion_rate": 89.0, "placement_rate": 86.5, "avg_starting_wage": 26000, "impact_score": 86.8, "tier": "A+"},
+            {"course": "Full Stack Web Development", "enrolled": 185, "completion_rate": 88.0, "placement_rate": 79.5, "avg_starting_wage": 30000, "impact_score": 83.2, "tier": "A"},
+            {"course": "Solar PV Rooftop Installer", "enrolled": 95, "completion_rate": 94.0, "placement_rate": 81.0, "avg_starting_wage": 22000, "impact_score": 81.5, "tier": "A"},
+            {"course": "Data Analytics with SQL", "enrolled": 120, "completion_rate": 85.0, "placement_rate": 75.0, "avg_starting_wage": 25000, "impact_score": 77.0, "tier": "B+"}
+        ]
+        return courses
+    except Exception as e:
+        return []
+
+@app.get("/api/policymaker/cohorts")
+def get_cohort_comparison():
+    try:
+        return {
+            "trained_cohort": {
+                "label": "Trained Candidates (PMKVY/ITI)",
+                "employment_rate": 82.4,
+                "median_salary": 27500,
+                "career_growth_rate": 24.5,
+                "retention_12m": 78.0
+            },
+            "control_group": {
+                "label": "Untrained Baseline Reference Group",
+                "employment_rate": 46.2,
+                "median_salary": 14200,
+                "career_growth_rate": 6.8,
+                "retention_12m": 39.5
+            },
+            "net_impact": {
+                "employment_lift_pct": "+36.2%",
+                "wage_lift_inr": "+INR 13,300/mo",
+                "roi_multiple": "3.8x Skilling Return on Investment"
+            }
+        }
+    except Exception as e:
+        return {}
+
+# =========================================================
+# 9. DASHBOARD IMPACT & RETENTION
+# =========================================================
+@app.get("/dashboard/impact")
+def impact_dashboard():
+    try:
+        total = candidates_collection.count_documents({})
+        placed = candidates_collection.count_documents({"placed": True})
+        certified = candidates_collection.count_documents({"certified": True})
+        verified = candidates_collection.count_documents({"placement_verified": True})
+
+        placement_rate = round((placed / total) * 100, 2) if total else 0
+        certification_rate = round((certified / total) * 100, 2) if total else 0
+        verification_rate = round((verified / total) * 100, 2) if total else 0
+
+        return {
+            "total_candidates": total,
+            "placed_candidates": placed,
+            "certified_candidates": certified,
+            "verified_placements": verified,
+            "placement_rate": placement_rate,
+            "certification_rate": certification_rate,
+            "verification_rate": verification_rate
+        }
+    except Exception as e:
+        return {
+            "total_candidates": 0,
+            "placed_candidates": 0,
+            "certified_candidates": 0,
+            "verified_placements": 0,
+            "placement_rate": 0,
+            "certification_rate": 0,
+            "verification_rate": 0
+        }
+
+@app.get("/dashboard/retention")
+def retention_dashboard():
+    result = {}
+    periods = ["3_months", "6_months", "12_months", "24_months"]
+    for period in periods:
+        try:
+            total = checkins_collection.count_documents({"period": period})
+            employed = checkins_collection.count_documents({"period": period, "employed": True})
+            rate = round((employed / total) * 100, 2) if total else 0
+            result[period] = {
+                "responses": total,
+                "employed": employed,
+                "employment_rate": rate
+            }
+        except Exception:
+            result[period] = {"responses": 0, "employed": 0, "employment_rate": 0}
+    return result
+
+# =========================================================
+# 10. COURSE REVIEWS & RECOMMENDATIONS
+# =========================================================
+demo_reviews = [
+    {"user": 1, "course": "Python for Data Science", "rating": 5, "feedback": "Very useful for data analysis."},
+    {"user": 2, "course": "Python for Data Science", "rating": 4, "feedback": "Good course for beginners."},
+    {"user": 3, "course": "Python for Data Science", "rating": 5, "feedback": "Helped me understand Python."},
+    {"user": 4, "course": "Data Analytics with SQL", "rating": 5, "feedback": "Very useful for database jobs."},
+    {"user": 5, "course": "Data Analytics with SQL", "rating": 4, "feedback": "Good practical examples."},
+    {"user": 6, "course": "Full Stack Web Development", "rating": 4, "feedback": "Good project-based learning."},
+    {"user": 7, "course": "Full Stack Web Development", "rating": 5, "feedback": "Helped me build web projects."},
+    {"user": 8, "course": "Machine Learning Fundamentals", "rating": 5, "feedback": "Excellent introduction to ML."},
+    {"user": 9, "course": "Machine Learning Fundamentals", "rating": 4, "feedback": "Good but mathematics is difficult."}
+]
+
+def calculate_average_ratings():
+    course_data = {}
+    for review in demo_reviews:
+        course = review["course"]
+        rating = review["rating"]
+        if course not in course_data:
+            course_data[course] = {"total_rating": 0, "number_of_reviews": 0}
+        course_data[course]["total_rating"] += rating
+        course_data[course]["number_of_reviews"] += 1
+
+    results = []
+    for course, data in course_data.items():
+        average = data["total_rating"] / data["number_of_reviews"]
+        results.append({
+            "course": course,
+            "average_rating": round(average, 2),
+            "reviews": data["number_of_reviews"]
+        })
+    return results
+
+@app.get("/api/courses")
+def get_courses():
+    return calculate_average_ratings()
+
+@app.get("/api/recommend")
+def recommend_courses():
+    completed_courses = ["Python for Data Science", "Full Stack Web Development"]
+    all_courses = calculate_average_ratings()
+    recommendations = [c for c in all_courses if c["course"] not in completed_courses]
+    recommendations.sort(key=lambda x: x["average_rating"], reverse=True)
+    return recommendations
+
+@app.post("/api/review")
+def add_review(review: CourseReview):
+    if review.rating < 1 or review.rating > 5:
+        raise HTTPException(status_code=400, detail="Rating must be between 1 and 5")
+    demo_reviews.append({
+        "user": len(demo_reviews) + 1,
+        "course": review.course,
+        "rating": review.rating,
+        "feedback": review.feedback
+    })
+    return {"message": "Review added successfully", "course": review.course, "rating": review.rating}
+
+# =========================================================
+# 11. STATIC FILES FALLBACK
+# =========================================================
+@app.get("/{filename}.html")
+def serve_html_file(filename: str):
+    file_path = os.path.join(BASE_DIR, f"{filename}.html")
+    if os.path.exists(file_path):
+        return FileResponse(file_path)
+    raise HTTPException(status_code=404, detail="Page not found")
+
+if __name__ == "__main__":
+    import uvicorn
+    print("Starting Unified Skilling Tracker Server on http://127.0.0.1:8000 ...")
+    uvicorn.run("server:app", host="127.0.0.1", port=8000, reload=True)

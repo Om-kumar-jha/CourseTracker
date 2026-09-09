@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alumni Directory & Mentorship Network - CourseTracker</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background: #0b0f19; color: #e2e8f0; min-height: 100vh; padding-bottom: 50px; }
+        .container { max-width: 1150px; margin: 30px auto; padding: 0 20px; }
+        .hero { text-align: center; margin-bottom: 30px; }
+        .hero h1 { font-size: 30px; color: #ffffff; margin-bottom: 8px; }
+        .hero p { color: #94a3b8; font-size: 15px; }
+
+        /* Search & Filter Bar */
+        .filter-card { background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; padding: 20px; margin-bottom: 25px; display: flex; gap: 12px; flex-wrap: wrap; backdrop-filter: blur(10px); }
+        .search-input { flex: 2; min-width: 260px; background: #1e293b; color: white; border: 1px solid #334155; padding: 12px 16px; border-radius: 8px; font-size: 14px; outline: none; }
+        .filter-select { flex: 1; min-width: 180px; background: #1e293b; color: white; border: 1px solid #334155; padding: 12px 16px; border-radius: 8px; font-size: 14px; outline: none; }
+
+        /* Section Tabs */
+        .tabs { display: flex; gap: 10px; margin-bottom: 25px; border-bottom: 1px solid #334155; padding-bottom: 12px; }
+        .tab-btn { background: transparent; border: none; color: #94a3b8; font-size: 15px; font-weight: 600; padding: 8px 16px; border-radius: 8px; cursor: pointer; transition: 0.2s; }
+        .tab-btn.active { background: #2563eb; color: white; }
+
+        /* Cards Grid */
+        .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
+        .person-card { background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 14px; padding: 22px; transition: transform 0.2s, border-color 0.2s; display: flex; flex-direction: column; justify-content: space-between; }
+        .person-card:hover { transform: translateY(-4px); border-color: #3b82f6; }
+        .avatar-row { display: flex; align-items: center; gap: 14px; margin-bottom: 15px; }
+        .avatar { width: 50px; height: 50px; border-radius: 50%; background: linear-gradient(135deg, #3b82f6, #8b5cf6); display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: bold; color: white; }
+        .person-name { font-size: 17px; font-weight: 700; color: #ffffff; }
+        .person-role { font-size: 13px; color: #60a5fa; margin-top: 2px; }
+        .person-company { font-size: 12px; color: #94a3b8; }
+        
+        .skills-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 15px 0; }
+        .skill-tag { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 4px 9px; border-radius: 6px; font-size: 11px; font-weight: 500; }
+        
+        .meta-row { display: flex; justify-content: space-between; font-size: 12px; color: #94a3b8; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 12px; margin-top: auto; }
+        .connect-btn { width: 100%; margin-top: 14px; background: #2563eb; color: white; border: none; padding: 10px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; transition: background 0.2s; display: flex; align-items: center; justify-content: center; gap: 6px; }
+        .connect-btn:hover { background: #1d4ed8; }
+
+        /* Modal */
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: none; align-items: center; justify-content: center; z-index: 10000; }
+        .modal { background: #1e293b; border: 1px solid #334155; border-radius: 16px; width: 100%; max-width: 480px; padding: 25px; color: white; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
+    </style>
+</head>
+<body>
+
+<!-- GLOBAL NAVIGATION BAR WITH CHATGPT-STYLE MENU & PROFILE ICON -->
+<nav id="unified-navbar" style="position: sticky; top: 0; left: 0; width: 100%; background: #0f172a; border-bottom: 1px solid #1e293b; display: flex; align-items: center; justify-content: space-between; padding: 10px 24px; box-sizing: border-box; z-index: 9999; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; box-shadow: 0 4px 20px rgba(0,0,0,0.3);">
+    <!-- TOP LEFT: 3-line hamburger, My Profile icon, and Brand -->
+    <div style="display: flex; align-items: center; gap: 12px;">
+        <!-- Three-line icon like in ChatGPT -->
+        <button id="sidebarToggleBtn" onclick="toggleSidebarMenu()" aria-label="Open Features Menu" title="Features Menu" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: #f1f5f9; width: 38px; height: 38px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s ease;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+        </button>
+
+        <!-- My Profile Icon (directs to profile page) -->
+        <a href="profile.html" id="myProfileNavBtn" title="My Profile - View Profile Details" style="display: flex; align-items: center; gap: 8px; background: rgba(37, 99, 235, 0.15); border: 1px solid rgba(59, 130, 246, 0.4); color: #93c5fd; padding: 6px 13px; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600; transition: all 0.2s ease;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            <span>My Profile</span>
+        </a>
+
+        <!-- CourseTracker Brand -->
+        <a href="profile.html" style="display: flex; align-items: center; gap: 8px; text-decoration: none; margin-left: 6px;">
+            <span style="font-size: 20px;">🎓</span>
+            <span style="color: #ffffff; font-weight: 700; font-size: 17px; letter-spacing: 0.5px;">CourseTracker</span>
+        </a>
+    </div>
+
+    <!-- TOP RIGHT: Logout -->
+    <div>
+        <a href="index1.html" onclick="localStorage.removeItem('userLoggedIn')" style="color: #f87171; text-decoration: none; font-size: 13px; font-weight: 600; padding: 6px 14px; border: 1px solid rgba(248, 113, 113, 0.4); border-radius: 6px; transition: 0.2s; display: inline-flex; align-items: center; gap: 6px;">🚪 Logout</a>
+    </div>
+</nav>
+
+<!-- CHATGPT-STYLE SLIDING SIDEBAR DRAWER (USER DATA ONLY - NO REGISTRATION / VERIFICATION / CHECK-IN) -->
+<div id="sidebarBackdrop" onclick="toggleSidebarMenu()" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); backdrop-filter: blur(4px); z-index: 10000; transition: opacity 0.3s ease;"></div>
+
+<aside id="sidebarDrawer" style="position: fixed; top: 0; left: -340px; width: 320px; height: 100vh; background: #0f172a; border-right: 1px solid #1e293b; z-index: 10001; transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; box-shadow: 15px 0 40px rgba(0,0,0,0.6); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+    <!-- Drawer Header with ChatGPT style -->
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 20px; border-bottom: 1px solid #1e293b; background: #0b1120;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <span style="font-size: 22px;">🎓</span>
+            <div>
+                <div style="color: #ffffff; font-weight: 700; font-size: 15px;">CourseTracker</div>
+                <div style="color: #64748b; font-size: 11px;">User Data &amp; Insights</div>
+            </div>
+        </div>
+        <button onclick="toggleSidebarMenu()" aria-label="Close Menu" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #94a3b8; width: 32px; height: 32px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#94a3b8'">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+        </button>
+    </div>
+
+    <!-- My Profile Quick Card inside Menu -->
+    <a href="profile.html" style="display: flex; align-items: center; gap: 12px; margin: 14px 14px 6px; padding: 12px; background: rgba(37, 99, 235, 0.1); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 10px; text-decoration: none; transition: 0.2s;" onmouseover="this.style.background='rgba(37,99,235,0.2)'" onmouseout="this.style.background='rgba(37,99,235,0.1)'">
+        <div style="width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #2563eb, #7c3aed); display: flex; align-items: center; justify-content: center; color: #ffffff; flex-shrink: 0;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+        </div>
+        <div style="overflow: hidden;">
+            <div id="drawerProfileName" style="color: #f1f5f9; font-weight: 600; font-size: 13.5px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;">My Profile</div>
+            <div style="color: #93c5fd; font-size: 11px;">View Profile Details &rarr;</div>
+        </div>
+    </a>
+
+    <!-- Feature Items: Data to Show User Only -->
+    <div style="flex: 1; overflow-y: auto; padding: 8px 12px;">
+        <div style="font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.8px; color: #64748b; padding: 10px 10px 6px; font-weight: 700;">Data &amp; Insights</div>
+
+        <!-- 1. Course Recommendation (LINKS DIRECTLY TO courses.html) -->
+        <a href="courses.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">📚</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Course Recommendation</div>
+                <div style="font-size: 11px; color: #94a3b8;">Personalized course &amp; skill matches</div>
+            </div>
+        </a>
+
+        <!-- 2. Analysis -->
+        <a href="admin.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">📊</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Analysis</div>
+                <div style="font-size: 11px; color: #94a3b8;">Outcomes, completion &amp; wage statistics</div>
+            </div>
+        </a>
+
+        <!-- 3. Candidate Lifecycle Journey -->
+        <a href="journey.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">🚀</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Candidate Journey</div>
+                <div style="font-size: 11px; color: #94a3b8;">5-Stage progression &amp; retention trail</div>
+            </div>
+        </a>
+
+        <!-- 4. AI Career Advisor & Jobs -->
+        <a href="career.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">💼</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">AI Career &amp; Jobs</div>
+                <div style="font-size: 11px; color: #94a3b8;">Skill gap analysis &amp; job matching</div>
+            </div>
+        </a>
+
+        <!-- 5. Alumni & Mentors -->
+        <a href="alumni.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">🤝</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Alumni &amp; Mentors</div>
+                <div style="font-size: 11px; color: #94a3b8;">Community directory &amp; network</div>
+            </div>
+        </a>
+
+        <!-- 6. Course Impact Scoring -->
+        <a href="policymaker.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">🏛️</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Course Impact Scoring</div>
+                <div style="font-size: 11px; color: #94a3b8;">Ratings &amp; effectiveness benchmarks</div>
+            </div>
+        </a>
+
+        <!-- 7. Scholarships & Sponsorship Fund -->
+        <a href="donation.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">⛓️</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Scholarships &amp; Fund</div>
+                <div style="font-size: 11px; color: #94a3b8;">Transparent student grant ledger</div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Drawer Footer -->
+    <div style="padding: 14px 16px; border-top: 1px solid #1e293b; background: #0b1120;">
+        <a href="index1.html" onclick="localStorage.removeItem('userLoggedIn')" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px; background: rgba(248, 113, 113, 0.1); border: 1px solid rgba(248, 113, 113, 0.3); color: #f87171; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600; box-sizing: border-box; transition: 0.2s;">
+            <span>🚪</span> Logout
+        </a>
+    </div>
+</aside>
+
+<script>
+function toggleSidebarMenu() {
+    var drawer = document.getElementById('sidebarDrawer');
+    var backdrop = document.getElementById('sidebarBackdrop');
+    if (!drawer || !backdrop) return;
+    if (drawer.style.left === '0px') {
+        drawer.style.left = '-340px';
+        backdrop.style.display = 'none';
+    } else {
+        drawer.style.left = '0px';
+        backdrop.style.display = 'block';
+    }
+}
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        var drawer = document.getElementById('sidebarDrawer');
+        var backdrop = document.getElementById('sidebarBackdrop');
+        if (drawer && drawer.style.left === '0px') {
+            drawer.style.left = '-340px';
+            backdrop.style.display = 'none';
+        }
+    }
+});
+(function() {
+    var email = localStorage.getItem('userEmail');
+    if (email) {
+        var nameElem = document.getElementById('drawerProfileName');
+        if (nameElem) nameElem.textContent = email;
+        var btn = document.getElementById('myProfileNavBtn');
+        if (btn) btn.title = 'Logged in as: ' + email;
+    }
+})();
+</script>
+
+<div class="container">
+    <div class="hero">
+        <h1>Alumni Directory & Mentorship Network</h1>
+        <p>Connect with verified graduates, industry mentors, and skilling peers across India</p>
+    </div>
+
+    <!-- TABS -->
+    <div class="tabs">
+        <button class="tab-btn active" id="tabMentors" onclick="switchTab('mentors')"><i class="fa-solid fa-user-tie"></i> Industry Mentors (Active)</button>
+        <button class="tab-btn" id="tabAlumni" onclick="switchTab('alumni')"><i class="fa-solid fa-user-graduate"></i> Graduated Alumni Trail</button>
+    </div>
+
+    <!-- SEARCH & FILTERS -->
+    <div class="filter-card">
+        <input type="text" id="searchInput" class="search-input" placeholder="Search by name, skill (e.g. Python, Solar, React), company..." oninput="filterProfiles()">
+        <select id="domainSelect" class="filter-select" onchange="filterProfiles()">
+            <option value="">All Domains / Tracks</option>
+            <option value="Data">Data Science & Analytics</option>
+            <option value="Web">Web Development</option>
+            <option value="Solar">Solar & Clean Energy</option>
+            <option value="EV">Electric Vehicles & Auto</option>
+        </select>
+        <button class="tab-btn active" onclick="openRegisterMentorModal()"><i class="fa-solid fa-plus"></i> Join as Mentor</button>
+    </div>
+
+    <!-- PROFILES GRID -->
+    <div class="cards-grid" id="profilesGrid">
+        <!-- Rendered dynamically -->
+    </div>
+</div>
+
+<!-- MENTOR CONTACT POPUP MODAL (SHOWS REAL CONTACT DETAILS TO FRESHERS) -->
+<div class="modal-overlay" id="mentorContactModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(5px); z-index: 20000; align-items: center; justify-content: center; padding: 16px;">
+    <div style="background: #0f172a; border: 1px solid rgba(59, 130, 246, 0.4); border-radius: 18px; max-width: 520px; width: 100%; padding: 26px; box-shadow: 0 20px 50px rgba(0,0,0,0.7); animation: popModal 0.2s ease-out;">
+        <div style="display: flex; align-items: flex-start; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 14px; margin-bottom: 18px;">
+            <div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span style="font-size: 22px;">🤝</span>
+                    <h3 style="font-size: 19px; font-weight: 700; color: #ffffff; margin: 0;" id="modalMentorName">Mentor Name</h3>
+                </div>
+                <div style="font-size: 12.5px; color: #94a3b8; margin-top: 4px;" id="modalMentorSubtitle">Role &bull; Company</div>
+            </div>
+            <button onclick="closeMentorModal()" style="background: transparent; border: none; color: #94a3b8; font-size: 24px; cursor: pointer; line-height: 1;">&times;</button>
+        </div>
+
+        <div style="background: rgba(37, 99, 235, 0.1); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 10px; padding: 12px 14px; margin-bottom: 18px; font-size: 12px; color: #93c5fd;">
+            ℹ️ This verified alumni is open to mentor freshers and guide on interviews, resume reviews, and career advice. Reach out directly below:
+        </div>
+
+        <!-- Contact Options -->
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px;">
+            <!-- WhatsApp / Phone -->
+            <a id="modalWhatsAppBtn" href="#" target="_blank" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: rgba(34, 197, 94, 0.15); border: 1px solid rgba(34, 197, 94, 0.4); color: #4ade80; border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 13.5px; transition: 0.2s;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <i class="fa-brands fa-whatsapp" style="font-size: 20px;"></i>
+                    <span id="modalPhoneText">Chat on WhatsApp</span>
+                </div>
+                <span>&rarr;</span>
+            </a>
+
+            <!-- Call Directly -->
+            <a id="modalCallBtn" href="#" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.35); color: #93c5fd; border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 13.5px; transition: 0.2s;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <i class="fa-solid fa-phone" style="font-size: 16px;"></i>
+                    <span id="modalCallText">Call Mentor</span>
+                </div>
+                <span>&rarr;</span>
+            </a>
+
+            <!-- Email -->
+            <a id="modalEmailBtn" href="#" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.12); color: #ffffff; border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 13.5px; transition: 0.2s;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <i class="fa-solid fa-envelope" style="font-size: 16px; color: #60a5fa;"></i>
+                    <span id="modalEmailText">Send Email</span>
+                </div>
+                <span>&rarr;</span>
+            </a>
+
+            <!-- LinkedIn -->
+            <a id="modalLinkedinBtn" href="#" target="_blank" style="display: none; align-items: center; justify-content: space-between; padding: 12px 16px; background: rgba(10, 102, 194, 0.15); border: 1px solid rgba(10, 102, 194, 0.4); color: #60a5fa; border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 13.5px; transition: 0.2s;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <i class="fa-brands fa-linkedin" style="font-size: 18px;"></i>
+                    <span>Connect on LinkedIn</span>
+                </div>
+                <span>&rarr;</span>
+            </a>
+        </div>
+
+        <!-- Availability Note -->
+        <div style="font-size: 12px; color: #94a3b8; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 12px; display: flex; align-items: center; gap: 8px;">
+            <i class="fa-solid fa-clock" style="color: #60a5fa;"></i>
+            <span>Preferred hours: <strong id="modalAvailabilityText" style="color: #f1f5f9;">Weekends / Flexible</strong></span>
+        </div>
+
+        <button onclick="closeMentorModal()" style="margin-top: 18px; width: 100%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #94a3b8; padding: 10px; border-radius: 8px; font-weight: 600; cursor: pointer;">Close</button>
+    </div>
+</div>
+
+<script>
+let currentTab = 'mentors';
+let mentorsData = [];
+let alumniData = [];
+
+async function loadData() {
+    try {
+        const [mentorsRes, alumniRes] = await Promise.all([
+            fetch('http://127.0.0.1:8000/api/mentors'),
+            fetch('http://127.0.0.1:8000/api/alumni')
+        ]);
+        mentorsData = await mentorsRes.json();
+        alumniData = await alumniRes.json();
+        render();
+    } catch (e) {
+        console.error("Failed to fetch alumni data:", e);
+    }
+}
+
+function switchTab(tab) {
+    currentTab = tab;
+    document.getElementById('tabMentors').className = tab === 'mentors' ? 'tab-btn active' : 'tab-btn';
+    document.getElementById('tabAlumni').className = tab === 'alumni' ? 'tab-btn active' : 'tab-btn';
+    render();
+}
+
+function filterProfiles() {
+    render();
+}
+
+function render() {
+    const search = document.getElementById('searchInput').value.toLowerCase();
+    const domain = document.getElementById('domainSelect').value.toLowerCase();
+    const grid = document.getElementById('profilesGrid');
+    grid.innerHTML = '';
+
+    const list = currentTab === 'mentors' ? mentorsData : alumniData;
+
+    const filtered = list.filter(p => {
+        const name = (p.name || '').toLowerCase();
+        const role = (p.profession || p.job_role || p.course || '').toLowerCase();
+        const comp = (p.company || '').toLowerCase();
+        const college = (p.college || '').toLowerCase();
+        const skills = (p.skills || []).join(' ').toLowerCase();
+
+        const matchSearch = !search || name.includes(search) || role.includes(search) || comp.includes(search) || college.includes(search) || skills.includes(search);
+        const matchDomain = !domain || role.includes(domain) || skills.includes(domain);
+        return matchSearch && matchDomain;
+    });
+
+    if (filtered.length === 0) {
+        const isMentor = currentTab === 'mentors';
+        grid.innerHTML = `
+            <div style="grid-column: 1/-1; text-align: center; padding: 50px 20px; background: rgba(255,255,255,0.02); border: 1px dashed rgba(255,255,255,0.12); border-radius: 16px;">
+                <div style="font-size: 38px; margin-bottom: 12px;">${isMentor ? '🤝' : '🏛️'}</div>
+                <div style="font-size: 17px; font-weight: 700; color: #ffffff; margin-bottom: 6px;">
+                    ${isMentor ? 'No Mentors Registered Yet' : 'No Alumni Profiles Yet'}
+                </div>
+                <div style="font-size: 13px; color: #94a3b8; max-width: 480px; margin: 0 auto 20px; line-height: 1.5;">
+                    ${isMentor ? 
+                        'When graduated alumni sign up and opt-in to mentor freshers, their verified cards and direct contact details (WhatsApp, phone, email) will appear here.' : 
+                        'When graduated students register their college and course rating, their verified alumni cards will appear here.'}
+                </div>
+                <a href="alumni_details.html" style="display: inline-flex; align-items: center; gap: 8px; background: #2563eb; color: #ffffff; padding: 10px 20px; border-radius: 10px; text-decoration: none; font-size: 13.5px; font-weight: 600;">
+                    <i class="fa-solid fa-plus"></i> ${isMentor ? 'Join as Mentor' : 'Register as Alumni'}
+                </a>
+            </div>
+        `;
+        return;
+    }
+
+    filtered.forEach(item => {
+        const initials = item.name ? item.name.split(' ').map(n=>n[0]).join('').slice(0, 2).toUpperCase() : 'AL';
+        const role = item.profession || item.job_role || item.course || 'Alumni Graduate';
+        const company = item.company || 'Industry Partner';
+        const college = item.college || 'Verified Institution';
+        const skills = item.skills || ['Career Guidance', 'Technical Skills'];
+        const isMentor = currentTab === 'mentors';
+        const rating = item.course_rating || item.rating || 5.0;
+
+        const card = document.createElement('div');
+        card.className = 'person-card';
+        card.innerHTML = `
+            <div>
+                <div class="avatar-row">
+                    <div class="avatar" style="background: linear-gradient(135deg, ${isMentor ? '#10b981, #2563eb' : '#2563eb, #7c3aed'});">${initials}</div>
+                    <div>
+                        <div class="person-name">${item.name}</div>
+                        <div class="person-role">${role}</div>
+                        <div class="person-company"><i class="fa-solid fa-building"></i> ${company} &bull; <i class="fa-solid fa-building-columns"></i> ${college}</div>
+                    </div>
+                </div>
+
+                <div class="skills-row">
+                    ${skills.map(s => `<span class="skill-tag">${s}</span>`).join('')}
+                </div>
+
+                ${item.course_review ? `<div style="font-size: 12px; color: #cbd5e1; font-style: italic; background: rgba(255,255,255,0.03); border-left: 2px solid #3b82f6; padding: 6px 10px; margin: 10px 0; border-radius: 4px;">"${item.course_review}"</div>` : ''}
+            </div>
+
+            <div>
+                <div class="meta-row">
+                    <span>${isMentor ? `<i class="fa-solid fa-star" style="color:#f59e0b;"></i> ${rating} Course Rating` : `<i class="fa-solid fa-star" style="color:#f59e0b;"></i> ${rating} Rating`}</span>
+                    <span>${isMentor ? `<span style="color:#34d399; font-weight:600;"><i class="fa-solid fa-circle-check"></i> Available</span>` : '<span style="color:#60a5fa;"><i class="fa-solid fa-graduation-cap"></i> Placed Alumni</span>'}</span>
+                </div>
+
+                ${isMentor ? 
+                    `<button class="connect-btn" onclick='openMentorContactModal(${JSON.stringify(item)})' style="background: #10b981; border-color: #059669;">
+                        <i class="fa-solid fa-address-book"></i> Connect &amp; View Contact Details
+                    </button>` : 
+                    `<div style="display: flex; align-items: center; justify-content: center; padding: 9px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; font-size: 12.5px; color: #94a3b8;">
+                        <i class="fa-solid fa-circle-check" style="color: #10b981; margin-right: 6px;"></i> Verified Graduated Alumni
+                    </div>`
+                }
+            </div>
+        `;
+        grid.appendChild(card);
+    });
+}
+
+function openMentorContactModal(mentor) {
+    document.getElementById("modalMentorName").textContent = mentor.name || "Mentor";
+    document.getElementById("modalMentorSubtitle").textContent = (mentor.profession || mentor.job_role || "Mentor") + " at " + (mentor.company || "Industry Partner") + " • Alumni of " + (mentor.college || "Verified Institute");
+
+    // Phone / WhatsApp
+    const phone = mentor.phone || "";
+    const cleanPhone = phone.replace(/[^0-9+]/g, '');
+    const phoneBtn = document.getElementById("modalWhatsAppBtn");
+    const callBtn = document.getElementById("modalCallBtn");
+
+    if (cleanPhone) {
+        phoneBtn.href = "https://wa.me/" + cleanPhone.replace('+', '');
+        document.getElementById("modalPhoneText").textContent = "Chat on WhatsApp: " + phone;
+        phoneBtn.style.display = "flex";
+
+        callBtn.href = "tel:" + cleanPhone;
+        document.getElementById("modalCallText").textContent = "Call: " + phone;
+        callBtn.style.display = "flex";
+    } else {
+        phoneBtn.style.display = "none";
+        callBtn.style.display = "none";
+    }
+
+    // Email
+    const email = mentor.email || "";
+    const emailBtn = document.getElementById("modalEmailBtn");
+    if (email) {
+        emailBtn.href = "mailto:" + email + "?subject=Mentorship Guidance Request from Fresher";
+        document.getElementById("modalEmailText").textContent = "Email: " + email;
+        emailBtn.style.display = "flex";
+    } else {
+        emailBtn.style.display = "none";
+    }
+
+    // LinkedIn
+    const linkedin = mentor.linkedin || "";
+    const linkedinBtn = document.getElementById("modalLinkedinBtn");
+    if (linkedin) {
+        linkedinBtn.href = linkedin.startsWith("http") ? linkedin : ("https://" + linkedin);
+        linkedinBtn.style.display = "flex";
+    } else {
+        linkedinBtn.style.display = "none";
+    }
+
+    // Availability
+    document.getElementById("modalAvailabilityText").textContent = mentor.availability || "Weekends / Flexible";
+
+    document.getElementById("mentorContactModal").style.display = "flex";
+}
+
+function closeMentorModal() {
+    document.getElementById("mentorContactModal").style.display = "none";
+}
+
+loadData();
+</script>
+
+
+</body>
+</html>

@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alumni Onboarding &amp; Mentorship - CourseTracker</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            background-color: #0b1120;
+            color: #f1f5f9;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .container {
+            max-width: 720px;
+            margin: 36px auto 60px;
+            padding: 0 20px;
+            width: 100%;
+        }
+
+        .onboarding-card {
+            background: rgba(15, 23, 42, 0.92);
+            border: 1px solid rgba(59, 130, 246, 0.35);
+            border-radius: 20px;
+            padding: 36px 32px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+            backdrop-filter: blur(12px);
+        }
+
+        .step-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(37, 99, 235, 0.2);
+            color: #93c5fd;
+            border: 1px solid rgba(59, 130, 246, 0.4);
+            font-size: 11.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            padding: 5px 12px;
+            border-radius: 9999px;
+            margin-bottom: 16px;
+        }
+
+        .card-title {
+            font-size: 26px;
+            font-weight: 800;
+            color: #ffffff;
+            margin-bottom: 8px;
+            letter-spacing: -0.4px;
+        }
+
+        .card-subtitle {
+            font-size: 13.5px;
+            color: #94a3b8;
+            line-height: 1.55;
+            margin-bottom: 28px;
+        }
+
+        .section-divider {
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            margin: 26px 0 22px;
+            padding-top: 20px;
+        }
+
+        .section-header-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .form-group label {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #cbd5e1;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .form-group label span.req {
+            color: #f87171;
+        }
+
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-icon {
+            position: absolute;
+            left: 14px;
+            color: #64748b;
+            font-size: 14px;
+            pointer-events: none;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 12px 14px 12px 42px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 10px;
+            color: #ffffff;
+            font-size: 13.5px;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        .form-control:focus {
+            border-color: #3b82f6;
+            background: rgba(37, 99, 235, 0.08);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+        }
+
+        .form-control::placeholder {
+            color: #64748b;
+        }
+
+        select.form-control {
+            cursor: pointer;
+        }
+
+        select.form-control option {
+            background: #0f172a;
+            color: #f1f5f9;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        @media (max-width: 580px) {
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Star Rating */
+        .rating-stars {
+            display: flex;
+            gap: 8px;
+            font-size: 24px;
+            cursor: pointer;
+            color: #475569;
+            align-items: center;
+        }
+
+        .rating-stars .star {
+            transition: color 0.15s;
+        }
+
+        .rating-stars .star.active {
+            color: #f59e0b;
+        }
+
+        .rating-val-display {
+            font-size: 13px;
+            font-weight: 700;
+            color: #f59e0b;
+            margin-left: 8px;
+        }
+
+        /* Mentor Selection Cards */
+        .mentor-choice-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 540px) {
+            .mentor-choice-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .mentor-choice-card {
+            border: 1.5px solid rgba(255, 255, 255, 0.14);
+            border-radius: 12px;
+            padding: 16px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.02);
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .mentor-choice-card:hover {
+            border-color: rgba(59, 130, 246, 0.4);
+            background: rgba(255, 255, 255, 0.04);
+        }
+
+        .mentor-choice-card.selected {
+            border-color: #3b82f6;
+            background: rgba(37, 99, 235, 0.14);
+            box-shadow: 0 4px 16px rgba(37, 99, 235, 0.25);
+        }
+
+        /* Contact Details Popup/Section */
+        .contact-details-box {
+            display: none;
+            background: rgba(37, 99, 235, 0.08);
+            border: 1.5px solid rgba(59, 130, 246, 0.35);
+            border-radius: 14px;
+            padding: 22px 20px 10px;
+            margin-bottom: 22px;
+            animation: slideDown 0.25s ease-out;
+        }
+
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .submit-btn {
+            background: #2563eb;
+            color: #ffffff;
+            border: 1px solid #3b82f6;
+            padding: 14px 24px;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: all 0.2s ease;
+            margin-top: 10px;
+        }
+
+        .submit-btn:hover {
+            background: #1d4ed8;
+            box-shadow: 0 4px 18px rgba(37, 99, 235, 0.4);
+            transform: translateY(-1px);
+        }
+    </style>
+</head>
+<body>
+
+<!-- GLOBAL NAVIGATION BAR -->
+<nav id="unified-navbar" style="position: sticky; top: 0; left: 0; width: 100%; background: #0f172a; border-bottom: 1px solid #1e293b; display: flex; align-items: center; justify-content: space-between; padding: 12px 28px; box-sizing: border-box; z-index: 9999;">
+    <a href="index1.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none;">
+        <span style="font-size: 22px;">🎓</span>
+        <span style="color: #ffffff; font-weight: 700; font-size: 18px; letter-spacing: 0.5px;">CourseTracker</span>
+    </a>
+    <a href="index1.html" onclick="localStorage.removeItem('userLoggedIn')" style="color: #f87171; text-decoration: none; font-size: 13px; font-weight: 600; padding: 6px 14px; border: 1px solid rgba(248, 113, 113, 0.4); border-radius: 6px;">🚪 Logout</a>
+</nav>
+
+<div class="container">
+    <div class="onboarding-card">
+        <div class="step-badge">
+            <i class="fa-solid fa-graduation-cap"></i> Alumni Onboarding &bull; Step 2 of 2
+        </div>
+
+        <h1 class="card-title">Alumni &amp; Course Verification</h1>
+        <p class="card-subtitle">
+            Welcome <strong id="greetingEmail" style="color: #93c5fd;">Alumni</strong>! Enter your college and course ratings. You can also choose whether to share your contact details to mentor juniors and freshers.
+        </p>
+
+        <form id="alumniOnboardingForm">
+            <!-- 1. COLLEGE & PASSING YEAR -->
+            <div class="section-header-title">
+                <span>🏫</span> 1. Alma Mater &amp; Graduation
+            </div>
+
+            <div class="form-group">
+                <label for="collegeName">
+                    <i class="fa-solid fa-building-columns" style="color: #60a5fa;"></i>
+                    Name of College / University / ITI <span class="req">*</span>
+                </label>
+                <div class="input-wrapper">
+                    <i class="fa-solid fa-school input-icon"></i>
+                    <input type="text" id="collegeName" class="form-control" placeholder="e.g. Government ITI Centre, Patna / Delhi Skill University / NIT" required autofocus>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="graduationYear">
+                        <i class="fa-solid fa-calendar" style="color: #60a5fa;"></i>
+                        Passing / Graduation Year <span class="req">*</span>
+                    </label>
+                    <div class="input-wrapper">
+                        <i class="fa-solid fa-calendar-days input-icon"></i>
+                        <select id="graduationYear" class="form-control" required>
+                            <option value="2026">2026</option>
+                            <option value="2025">2025</option>
+                            <option value="2024" selected>2024</option>
+                            <option value="2023">2023</option>
+                            <option value="2022">2022</option>
+                            <option value="2021">2021</option>
+                            <option value="2020">2020</option>
+                            <option value="Earlier">2019 or Earlier</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="companyName">
+                        <i class="fa-solid fa-building" style="color: #60a5fa;"></i>
+                        Current Company / Organization
+                    </label>
+                    <div class="input-wrapper">
+                        <i class="fa-solid fa-briefcase input-icon"></i>
+                        <input type="text" id="companyName" class="form-control" placeholder="e.g. TechMahindra / Infosys / TCS">
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="jobRole">
+                        <i class="fa-solid fa-user-tie" style="color: #60a5fa;"></i>
+                        Current Job Role / Designation
+                    </label>
+                    <div class="input-wrapper">
+                        <i class="fa-solid fa-id-badge input-icon"></i>
+                        <input type="text" id="jobRole" class="form-control" placeholder="e.g. Senior Data Scientist / Full Stack Dev">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="skillsList">
+                        <i class="fa-solid fa-bolt" style="color: #60a5fa;"></i>
+                        Top Skills (Comma Separated)
+                    </label>
+                    <div class="input-wrapper">
+                        <i class="fa-solid fa-tags input-icon"></i>
+                        <input type="text" id="skillsList" class="form-control" placeholder="e.g. Python, Machine Learning, SQL">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. COURSE DETAILS & RATING -->
+            <div class="section-divider"></div>
+            <div class="section-header-title">
+                <span>⭐</span> 2. Completed Course &amp; Rating
+            </div>
+
+            <div class="form-group">
+                <label for="courseName">
+                    <i class="fa-solid fa-book-open" style="color: #60a5fa;"></i>
+                    Course / Specialization Completed <span class="req">*</span>
+                </label>
+                <div class="input-wrapper">
+                    <i class="fa-solid fa-graduation-cap input-icon"></i>
+                    <input type="text" id="courseName" class="form-control" placeholder="e.g. Python for Data Science / Data Analytics with SQL" required>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>
+                        <i class="fa-solid fa-star" style="color: #f59e0b;"></i>
+                        Your Course Rating <span class="req">*</span>
+                    </label>
+                    <div class="rating-stars" id="starContainer">
+                        <span class="star active" data-val="1">★</span>
+                        <span class="star active" data-val="2">★</span>
+                        <span class="star active" data-val="3">★</span>
+                        <span class="star active" data-val="4">★</span>
+                        <span class="star active" data-val="5">★</span>
+                        <span class="rating-val-display" id="ratingValDisplay">5.0 / 5.0</span>
+                    </div>
+                    <input type="hidden" id="courseRating" value="5.0">
+                </div>
+
+                <div class="form-group">
+                    <label for="courseReview">
+                        <i class="fa-solid fa-comment-dots" style="color: #60a5fa;"></i>
+                        Course Feedback / Recommendation Note
+                    </label>
+                    <div class="input-wrapper">
+                        <i class="fa-solid fa-pen input-icon"></i>
+                        <input type="text" id="courseReview" class="form-control" placeholder="e.g. Hands-on labs helped me clear technical interviews">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. MENTORSHIP QUESTION -->
+            <div class="section-divider"></div>
+            <div class="section-header-title">
+                <span>🤝</span> 3. Mentorship &amp; Guiding Freshers
+            </div>
+
+            <div style="font-size: 13px; color: #cbd5e1; margin-bottom: 12px; font-weight: 600;">
+                Are you interested to guide people and mentor freshers?
+            </div>
+
+            <div class="mentor-choice-grid">
+                <div class="mentor-choice-card" id="mentorYesCard" onclick="selectMentorChoice(true)">
+                    <input type="radio" name="isMentorRadio" id="radioYes" style="accent-color: #3b82f6; margin-top: 3px;">
+                    <div>
+                        <div style="font-weight: 700; font-size: 14px; color: #ffffff; display: flex; align-items: center; gap: 6px;">
+                            <span>🤝</span> Yes, I want to Mentor
+                        </div>
+                        <div style="font-size: 11px; color: #93c5fd; margin-top: 4px; line-height: 1.4;">
+                            I will provide my contact details so freshers can reach out for 1-on-1 guidance.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mentor-choice-card selected" id="mentorNoCard" onclick="selectMentorChoice(false)">
+                    <input type="radio" name="isMentorRadio" id="radioNo" checked style="accent-color: #3b82f6; margin-top: 3px;">
+                    <div>
+                        <div style="font-weight: 700; font-size: 14px; color: #e2e8f0; display: flex; align-items: center; gap: 6px;">
+                            <span>🎓</span> No, Alumni Section Only
+                        </div>
+                        <div style="font-size: 11px; color: #94a3b8; margin-top: 4px; line-height: 1.4;">
+                            List me only in the Graduated Alumni section (just like the past alumni card).
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. CONTACT DETAILS POPUP (SHOWN IF YES) -->
+            <div class="contact-details-box" id="contactDetailsBox">
+                <div style="font-size: 13.5px; font-weight: 700; color: #60a5fa; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
+                    <i class="fa-solid fa-address-book"></i> Enter Contact Details to Share with Freshers
+                </div>
+                <div style="font-size: 12px; color: #94a3b8; margin-bottom: 16px;">
+                    These contact details will be shown to freshers in the Mentor section when they click "Connect with Mentor".
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="mentorPhone">
+                            <i class="fa-brands fa-whatsapp" style="color: #34d399;"></i>
+                            WhatsApp / Mobile Number <span class="req">*</span>
+                        </label>
+                        <div class="input-wrapper">
+                            <i class="fa-solid fa-phone input-icon"></i>
+                            <input type="tel" id="mentorPhone" class="form-control" placeholder="+91 98765 43210">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="mentorEmail">
+                            <i class="fa-solid fa-envelope" style="color: #60a5fa;"></i>
+                            Contact Email ID <span class="req">*</span>
+                        </label>
+                        <div class="input-wrapper">
+                            <i class="fa-solid fa-at input-icon"></i>
+                            <input type="email" id="mentorEmail" class="form-control" placeholder="mentor@gmail.com">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="mentorLinkedin">
+                            <i class="fa-brands fa-linkedin" style="color: #60a5fa;"></i>
+                            LinkedIn Profile Link
+                        </label>
+                        <div class="input-wrapper">
+                            <i class="fa-solid fa-link input-icon"></i>
+                            <input type="text" id="mentorLinkedin" class="form-control" placeholder="linkedin.com/in/username">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="mentorAvailability">
+                            <i class="fa-solid fa-clock" style="color: #60a5fa;"></i>
+                            Availability / Best Time to Connect
+                        </label>
+                        <div class="input-wrapper">
+                            <i class="fa-solid fa-calendar-check input-icon"></i>
+                            <input type="text" id="mentorAvailability" class="form-control" placeholder="e.g. Weekends / Evenings 6-8 PM">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" class="submit-btn" id="submitBtn">
+                <span>Save Profile &amp; Continue &rarr;</span>
+            </button>
+        </form>
+    </div>
+</div>
+
+<script>
+let wantsToMentor = false;
+let selectedRating = 5.0;
+
+// Initialize email
+const userEmail = localStorage.getItem("userEmail") || "";
+if (userEmail) {
+    document.getElementById("greetingEmail").textContent = userEmail;
+    document.getElementById("mentorEmail").value = userEmail;
+}
+
+// Star Rating click logic
+const stars = document.querySelectorAll('#starContainer .star');
+stars.forEach(s => {
+    s.addEventListener('click', function() {
+        const val = parseInt(this.getAttribute('data-val'));
+        selectedRating = val;
+        document.getElementById("courseRating").value = val.toFixed(1);
+        document.getElementById("ratingValDisplay").textContent = val.toFixed(1) + " / 5.0";
+        stars.forEach(st => {
+            const sVal = parseInt(st.getAttribute('data-val'));
+            if (sVal <= val) {
+                st.classList.add('active');
+            } else {
+                st.classList.remove('active');
+            }
+        });
+    });
+});
+
+// Choice selector
+function selectMentorChoice(isYes) {
+    wantsToMentor = isYes;
+    const yesCard = document.getElementById("mentorYesCard");
+    const noCard = document.getElementById("mentorNoCard");
+    const contactBox = document.getElementById("contactDetailsBox");
+    const phoneInput = document.getElementById("mentorPhone");
+
+    if (isYes) {
+        yesCard.classList.add("selected");
+        noCard.classList.remove("selected");
+        document.getElementById("radioYes").checked = true;
+        document.getElementById("radioNo").checked = false;
+        contactBox.style.display = "block";
+        phoneInput.required = true;
+    } else {
+        noCard.classList.add("selected");
+        yesCard.classList.remove("selected");
+        document.getElementById("radioNo").checked = true;
+        document.getElementById("radioYes").checked = false;
+        contactBox.style.display = "none";
+        phoneInput.required = false;
+    }
+}
+
+// Submit handler
+document.getElementById("alumniOnboardingForm").addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    const college = document.getElementById("collegeName").value.trim();
+    const gradYear = document.getElementById("graduationYear").value;
+    const company = document.getElementById("companyName").value.trim() || "Verified Industry Partner";
+    const jobRole = document.getElementById("jobRole").value.trim() || "Alumni Professional";
+    const skillsRaw = document.getElementById("skillsList").value.trim();
+    const skills = skillsRaw ? skillsRaw.split(",").map(s => s.trim()).filter(Boolean) : ["Career Guidance", "Technical Skills"];
+    const course = document.getElementById("courseName").value.trim();
+    const rating = parseFloat(document.getElementById("courseRating").value) || 5.0;
+    const review = document.getElementById("courseReview").value.trim() || "Course completed with verified skilling assessment.";
+
+    // Contact info (if mentoring)
+    const phone = document.getElementById("mentorPhone").value.trim();
+    const email = document.getElementById("mentorEmail").value.trim() || userEmail;
+    const linkedin = document.getElementById("mentorLinkedin").value.trim();
+    const availability = document.getElementById("mentorAvailability").value.trim() || "Weekends / Flexible";
+
+    // User friendly name
+    let userName = localStorage.getItem("userName");
+    if (!userName && userEmail) {
+        const handle = userEmail.split('@')[0];
+        userName = handle.replace(/[0-9_.-]+$/, '');
+        userName = userName.charAt(0).toUpperCase() + userName.slice(1);
+    }
+    userName = userName || "Alumni Graduate";
+
+    // Save to localStorage
+    localStorage.setItem("userCollege", college);
+    localStorage.setItem("userGraduation", gradYear);
+    localStorage.setItem("userCompany", company);
+    localStorage.setItem("userJobRole", jobRole);
+    localStorage.setItem("userCourse", course);
+    localStorage.setItem("userCourseRating", rating.toString());
+    localStorage.setItem("userCourseReview", review);
+    localStorage.setItem("userSkills", JSON.stringify(skills));
+    localStorage.setItem("userCategory", "alumni");
+    localStorage.setItem("isMentor", wantsToMentor ? "true" : "false");
+
+    if (wantsToMentor) {
+        localStorage.setItem("mentorPhone", phone);
+        localStorage.setItem("mentorEmail", email);
+        localStorage.setItem("mentorLinkedin", linkedin);
+        localStorage.setItem("mentorAvailability", availability);
+    }
+
+    // Post to backend
+    try {
+        await fetch("http://127.0.0.1:8000/api/alumni/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                name: userName,
+                email: email,
+                college: college,
+                graduation_year: gradYear,
+                course: course,
+                course_rating: rating,
+                course_review: review,
+                company: company,
+                job_role: jobRole,
+                skills: skills,
+                is_mentor: wantsToMentor,
+                phone: phone,
+                linkedin: linkedin,
+                availability: availability,
+                preferred_mode: "WhatsApp"
+            })
+        });
+    } catch (err) {
+        console.warn("Backend sync notice:", err);
+    }
+
+    // Navigate to profile (which is identical to fresher experience with alumni badges)
+    window.location.href = "profile.html";
+});
+</script>
+
+</body>
+</html>

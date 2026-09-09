@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Skilling Tracker Prototype</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; background-color: #f4f4f9; }
+        .container { max-width: 500px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0px 0px 10px rgba(0,0,0,0.1); }
+        input, select, button { width: 100%; margin: 10px 0; padding: 10px; box-sizing: border-box; }
+        button { background-color: #007bff; color: white; border: none; cursor: pointer; }
+        button:hover { background-color: #0056b3; }
+        #responseMessage { margin-top: 15px; font-weight: bold; }
+    </style>
+    <!-- Import Chart.js for the Analytics Dashboard -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+<!-- GLOBAL NAVIGATION BAR WITH CHATGPT-STYLE MENU & PROFILE ICON -->
+<nav id="unified-navbar" style="position: sticky; top: 0; left: 0; width: 100%; background: #0f172a; border-bottom: 1px solid #1e293b; display: flex; align-items: center; justify-content: space-between; padding: 10px 24px; box-sizing: border-box; z-index: 9999; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; box-shadow: 0 4px 20px rgba(0,0,0,0.3);">
+    <!-- TOP LEFT: 3-line hamburger, My Profile icon, and Brand -->
+    <div style="display: flex; align-items: center; gap: 12px;">
+        <!-- Three-line icon like in ChatGPT -->
+        <button id="sidebarToggleBtn" onclick="toggleSidebarMenu()" aria-label="Open Features Menu" title="Features Menu" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: #f1f5f9; width: 38px; height: 38px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s ease;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+        </button>
+
+        <!-- My Profile Icon (directs to profile page) -->
+        <a href="profile.html" id="myProfileNavBtn" title="My Profile - View Profile Details" style="display: flex; align-items: center; gap: 8px; background: rgba(37, 99, 235, 0.15); border: 1px solid rgba(59, 130, 246, 0.4); color: #93c5fd; padding: 6px 13px; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600; transition: all 0.2s ease;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            <span>My Profile</span>
+        </a>
+
+        <!-- CourseTracker Brand -->
+        <a href="profile.html" style="display: flex; align-items: center; gap: 8px; text-decoration: none; margin-left: 6px;">
+            <span style="font-size: 20px;">🎓</span>
+            <span style="color: #ffffff; font-weight: 700; font-size: 17px; letter-spacing: 0.5px;">CourseTracker</span>
+        </a>
+    </div>
+
+    <!-- TOP RIGHT: Logout -->
+    <div>
+        <a href="index1.html" onclick="localStorage.removeItem('userLoggedIn')" style="color: #f87171; text-decoration: none; font-size: 13px; font-weight: 600; padding: 6px 14px; border: 1px solid rgba(248, 113, 113, 0.4); border-radius: 6px; transition: 0.2s; display: inline-flex; align-items: center; gap: 6px;">🚪 Logout</a>
+    </div>
+</nav>
+
+<!-- CHATGPT-STYLE SLIDING SIDEBAR DRAWER (USER DATA ONLY - NO REGISTRATION / VERIFICATION / CHECK-IN) -->
+<div id="sidebarBackdrop" onclick="toggleSidebarMenu()" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); backdrop-filter: blur(4px); z-index: 10000; transition: opacity 0.3s ease;"></div>
+
+<aside id="sidebarDrawer" style="position: fixed; top: 0; left: -340px; width: 320px; height: 100vh; background: #0f172a; border-right: 1px solid #1e293b; z-index: 10001; transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; box-shadow: 15px 0 40px rgba(0,0,0,0.6); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+    <!-- Drawer Header with ChatGPT style -->
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 20px; border-bottom: 1px solid #1e293b; background: #0b1120;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <span style="font-size: 22px;">🎓</span>
+            <div>
+                <div style="color: #ffffff; font-weight: 700; font-size: 15px;">CourseTracker</div>
+                <div style="color: #64748b; font-size: 11px;">User Data &amp; Insights</div>
+            </div>
+        </div>
+        <button onclick="toggleSidebarMenu()" aria-label="Close Menu" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #94a3b8; width: 32px; height: 32px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#94a3b8'">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+        </button>
+    </div>
+
+    <!-- My Profile Quick Card inside Menu -->
+    <a href="profile.html" style="display: flex; align-items: center; gap: 12px; margin: 14px 14px 6px; padding: 12px; background: rgba(37, 99, 235, 0.1); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 10px; text-decoration: none; transition: 0.2s;" onmouseover="this.style.background='rgba(37,99,235,0.2)'" onmouseout="this.style.background='rgba(37,99,235,0.1)'">
+        <div style="width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #2563eb, #7c3aed); display: flex; align-items: center; justify-content: center; color: #ffffff; flex-shrink: 0;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+        </div>
+        <div style="overflow: hidden;">
+            <div id="drawerProfileName" style="color: #f1f5f9; font-weight: 600; font-size: 13.5px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;">My Profile</div>
+            <div style="color: #93c5fd; font-size: 11px;">View Profile Details &rarr;</div>
+        </div>
+    </a>
+
+    <!-- Feature Items: Data to Show User Only -->
+    <div style="flex: 1; overflow-y: auto; padding: 8px 12px;">
+        <div style="font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.8px; color: #64748b; padding: 10px 10px 6px; font-weight: 700;">Data &amp; Insights</div>
+
+        <!-- 1. Course Recommendation (LINKS DIRECTLY TO courses.html) -->
+        <a href="courses.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">📚</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Course Recommendation</div>
+                <div style="font-size: 11px; color: #94a3b8;">Personalized course &amp; skill matches</div>
+            </div>
+        </a>
+
+        <!-- 2. Analysis -->
+        <a href="admin.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">📊</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Analysis</div>
+                <div style="font-size: 11px; color: #94a3b8;">Outcomes, completion &amp; wage statistics</div>
+            </div>
+        </a>
+
+        <!-- 3. Candidate Lifecycle Journey -->
+        <a href="journey.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">🚀</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Candidate Journey</div>
+                <div style="font-size: 11px; color: #94a3b8;">5-Stage progression &amp; retention trail</div>
+            </div>
+        </a>
+
+        <!-- 4. AI Career Advisor & Jobs -->
+        <a href="career.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">💼</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">AI Career &amp; Jobs</div>
+                <div style="font-size: 11px; color: #94a3b8;">Skill gap analysis &amp; job matching</div>
+            </div>
+        </a>
+
+        <!-- 5. Alumni & Mentors -->
+        <a href="alumni.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">🤝</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Alumni &amp; Mentors</div>
+                <div style="font-size: 11px; color: #94a3b8;">Community directory &amp; network</div>
+            </div>
+        </a>
+
+        <!-- 6. Course Impact Scoring -->
+        <a href="policymaker.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">🏛️</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Course Impact Scoring</div>
+                <div style="font-size: 11px; color: #94a3b8;">Ratings &amp; effectiveness benchmarks</div>
+            </div>
+        </a>
+
+        <!-- 7. Scholarships & Sponsorship Fund -->
+        <a href="donation.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); transition: 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.borderColor='rgba(59,130,246,0.3)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.05)';">
+            <span style="font-size: 18px; width: 24px; text-align: center;">⛓️</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Scholarships &amp; Fund</div>
+                <div style="font-size: 11px; color: #94a3b8;">Transparent student grant ledger</div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Drawer Footer -->
+    <div style="padding: 14px 16px; border-top: 1px solid #1e293b; background: #0b1120;">
+        <a href="index1.html" onclick="localStorage.removeItem('userLoggedIn')" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px; background: rgba(248, 113, 113, 0.1); border: 1px solid rgba(248, 113, 113, 0.3); color: #f87171; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600; box-sizing: border-box; transition: 0.2s;">
+            <span>🚪</span> Logout
+        </a>
+    </div>
+</aside>
+
+<script>
+function toggleSidebarMenu() {
+    var drawer = document.getElementById('sidebarDrawer');
+    var backdrop = document.getElementById('sidebarBackdrop');
+    if (!drawer || !backdrop) return;
+    if (drawer.style.left === '0px') {
+        drawer.style.left = '-340px';
+        backdrop.style.display = 'none';
+    } else {
+        drawer.style.left = '0px';
+        backdrop.style.display = 'block';
+    }
+}
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        var drawer = document.getElementById('sidebarDrawer');
+        var backdrop = document.getElementById('sidebarBackdrop');
+        if (drawer && drawer.style.left === '0px') {
+            drawer.style.left = '-340px';
+            backdrop.style.display = 'none';
+        }
+    }
+});
+(function() {
+    var email = localStorage.getItem('userEmail');
+    if (email) {
+        var nameElem = document.getElementById('drawerProfileName');
+        if (nameElem) nameElem.textContent = email;
+        var btn = document.getElementById('myProfileNavBtn');
+        if (btn) btn.title = 'Logged in as: ' + email;
+    }
+})();
+</script>
+
+<div style="padding: 30px 20px;">
+<div class="container">
+    <h2>Register Candidate Training</h2>
+    <form id="registrationForm">
+        <label>Candidate Name:</label>
+        <input type="text" id="name" required>
+
+        <label>Training Scheme (e.g., PMKVY):</label>
+        <input type="text" id="training_scheme" required>
+
+        <label>Current Placement Status:</label>
+        <select id="placed">
+            <option value="true">Placed</option>
+            <option value="false">Not Placed</option>
+        </select>
+
+        <button type="submit">Log to Unified Trail</button>
+        <!-- DigiLocker / Aadhaar Consent Mockup -->
+<div style="background: #eef2f5; padding: 15px; border-radius: 6px; margin-bottom: 20px; border: 1px solid #ced4da;">
+    <label style="font-weight: 600; font-size: 14px; color: #495057;">Identity Verification (Govt. Integration)</label><br>
+    
+    <!-- Fake Authentication Button -->
+    <div style="margin-top: 15px; font-size: 13px; color: #6c757d; display: flex; align-items: start;">
+        <input type="checkbox" id="consentCheck" required style="margin-right: 8px; margin-top: 3px;">
+        <label for="consentCheck">I provide explicit consent to fetch my identity credentials as per the Digital Personal Data Protection Act framework.</label>
+    </div>
+</div>
+    </form>
+    <div id="responseMessage"></div>
+</div>
+
+<script>
+    let impactChartInstance = null;
+    document.getElementById('registrationForm').addEventListener('submit', async function(e) {
+        e.preventDefault(); // Prevents page reload
+        
+        // Gather data from the form
+        const candidateData = {
+            name: document.getElementById('name').value,
+            training_scheme: document.getElementById('training_scheme').value,
+            placed: document.getElementById('placed').value === 'true'
+        };
+
+        // Send data to your FastAPI backend
+        try {
+            const response = await fetch('http://127.0.0.1:8000/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(candidateData)
+            });
+            const result = await response.json();
+            
+            // Show success message
+            document.getElementById('responseMessage').innerText = result.message || "Candidate registered!";
+            document.getElementById('responseMessage').style.color = "green";
+            document.getElementById('registrationForm').reset();
+            loadCandidates();
+        } catch (error) {
+            document.getElementById('responseMessage').innerText = "Error connecting to server.";
+            document.getElementById('responseMessage').style.color = "red";
+        }
+    });
+   async function loadCandidates() {
+    try {
+        const response = await fetch('http://127.0.0.1:8000/candidates');
+        const data = await response.json();
+        
+        const table = document.getElementById("candidateTable");
+        // Clear old rows before loading new ones (keeps the header intact)
+        table.innerHTML = `
+            <tr style="background-color: #f2f2f2;">
+                <th style="padding: 10px;">Candidate Name</th>
+                <th style="padding: 10px;">Training Scheme</th>
+                <th style="padding: 10px;">Placement Status</th>
+                <th style="padding: 10px;">Action</th>
+            </tr>`;
+
+        data.forEach(candidate => {
+            const row = table.insertRow();
+            row.insertCell(0).innerText = candidate.name;
+            row.insertCell(1).innerText = candidate.training_scheme;
+            
+            // Status text
+            const statusCell = row.insertCell(2);
+            statusCell.innerText = candidate.placed ? "Placed [✓]" : "Not Placed [✗]";
+            statusCell.style.color = candidate.placed ? "green" : "red";
+            statusCell.style.fontWeight = "bold";
+
+            // Action Button for Staged Verification
+            const actionCell = row.insertCell(3);
+            const newStatus = !candidate.placed; // Flips the current status
+            actionCell.innerHTML = `<button onclick="updateCandidate('${candidate._id}', ${newStatus})" style="padding: 6px 12px; margin: 0; font-size: 12px; background-color: ${candidate.placed ? '#dc3545' : '#28a745'};">Mark as ${newStatus ? 'Placed' : 'Not Placed'}</button>`;
+        });
+        // --- NEW CHART LOGIC STARTS HERE ---
+        // 1. Calculate the totals
+        const placedCount = data.filter(c => c.placed).length;
+        const notPlacedCount = data.length - placedCount;
+
+        // 2. Draw the Pie Chart
+        const ctx = document.getElementById('impactChart').getContext('2d');
+        
+        // Destroy the old chart if it exists so it doesn't overlap when refreshing
+        if (impactChartInstance) {
+            impactChartInstance.destroy();
+        }
+        
+        impactChartInstance = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Placed (Verified)', 'Not Placed / Seeking'],
+                datasets: [{
+                    data: [placedCount, notPlacedCount],
+                    backgroundColor: ['#28a745', '#dc3545'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { position: 'bottom' }
+                }
+            }
+        });
+        // --- NEW CHART LOGIC ENDS HERE ---
+    } catch (error) {
+        console.error("Error loading dashboard data:", error);
+    }
+}
+async function updateCandidate(id, newStatus) {
+    try {
+        const response = await fetch(`http://127.0.0.1:8000/candidates/${id}?placed=${newStatus}`, {
+            method: 'PUT'
+        });
+        
+        if (response.ok) {
+            // Reload the table instantly to show the new data
+            loadCandidates(); 
+        }
+    } catch (error) {
+        console.error("Failed to update candidate:", error);
+    }
+}
+// 3. Run the function immediately when the page opens
+loadCandidates();
+</script>
+<hr style="margin-top: 40px;">
+<div class="container" style="max-width: 800px; margin-top: 20px;">
+    <h2>Workforce Impact Dashboard</h2>
+    <p>Live tracking of long-term placement metrics.</p>
+    <!-- Analytics Chart Container -->
+<div style="width: 100%; max-width: 300px; margin: 0 auto 30px auto;">
+    <canvas id="impactChart"></canvas>
+</div>
+    <table id="candidateTable" border="1" style="width: 100%; text-align: left; border-collapse: collapse;">
+        <tr style="background-color: #f2f2f2;">
+            <th style="padding: 10px;">Candidate Name</th>
+            <th style="padding: 10px;">Training Scheme</th>
+            <th style="padding: 10px;">Placement Status</th>
+        </tr>
+    </table>
+</div>
+<style>
+    /* Global Reset & Font */
+    body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        background-color: #f4f7f6;
+        color: #333;
+        margin: 0;
+        padding: 0 0 40px 0;
+    }
+
+    /* Main Container Styling */
+    .container {
+        background: #ffffff;
+        padding: 30px 40px;
+        border-radius: 12px;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+        max-width: 800px;
+        margin: 0 auto;
+    }
+
+    /* Headings */
+    h2 {
+        color: #2c3e50;
+        border-bottom: 2px solid #007bff;
+        padding-bottom: 10px;
+        margin-bottom: 20px;
+    }
+
+    /* Form Inputs */
+    input[type="text"], select {
+        width: 100%;
+        padding: 12px;
+        margin: 8px 0 20px 0;
+        border: 1px solid #ced4da;
+        border-radius: 6px;
+        box-sizing: border-box;
+        font-size: 15px;
+        transition: border-color 0.3s;
+    }
+
+    input[type="text"]:focus, select:focus {
+        border-color: #007bff;
+        outline: none;
+    }
+
+    /* The Submit Button */
+    button {
+        width: 100%;
+        background-color: #007bff;
+        color: white;
+        padding: 14px 20px;
+        margin-top: 10px;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 16px;
+        font-weight: 600;
+        transition: background-color 0.3s, transform 0.1s;
+    }
+
+    button:hover {
+        background-color: #0056b3;
+    }
+    
+    button:active {
+        transform: scale(0.98);
+    }
+
+    /* Dashboard Table Styling */
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 25px;
+        border-radius: 8px;
+        overflow: hidden; /* Keeps the rounded corners on the header */
+        box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+    }
+
+    th, td {
+        padding: 15px;
+        text-align: left;
+        border-bottom: 1px solid #e9ecef;
+    }
+
+    th {
+        background-color: #343a40;
+        color: #ffffff;
+        font-weight: 600;
+        text-transform: uppercase;
+        font-size: 14px;
+        letter-spacing: 0.5px;
+    }
+
+    tr:hover {
+        background-color: #f8f9fa;
+    }
+</style>
+</body>
+</html>
