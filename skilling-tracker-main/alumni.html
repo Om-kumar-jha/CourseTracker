@@ -388,12 +388,16 @@ async function loadData() {
             };
 
             if (isMentorLocal) {
-                // If chosen YES for mentoring -> Show in Active Mentors
+                // Active mentor appears in Active Mentors tab
                 if (!mentorsData.some(m => m.name === localName || (localObj.phone && m.phone === localObj.phone))) {
                     mentorsData.unshift(localObj);
                 }
+                // AND also appears in Graduated Alumni Trail tab
+                if (!alumniData.some(a => a.name === localName || (localCollege && a.college === localCollege))) {
+                    alumniData.unshift(localObj);
+                }
             } else {
-                // If chosen NO for mentoring -> Show in Graduated Alumni Trail
+                // Non-mentor appears only in Graduated Alumni Trail tab
                 if (!alumniData.some(a => a.name === localName || (localCollege && a.college === localCollege))) {
                     alumniData.unshift(localObj);
                 }
@@ -532,16 +536,21 @@ function render() {
             <div>
                 <div class="meta-row">
                     <span>${isMentor ? `<i class="fa-solid fa-star" style="color:#f59e0b;"></i> ${rating} Course Rating` : `<i class="fa-solid fa-star" style="color:#f59e0b;"></i> ${rating} Rating`}</span>
-                    <span>${isMentor ? `<span style="color:#34d399; font-weight:600;"><i class="fa-solid fa-circle-check"></i> Available</span>` : '<span style="color:#60a5fa;"><i class="fa-solid fa-graduation-cap"></i> Placed Alumni</span>'}</span>
+                    <span>${isMentor ? `<span style="color:#34d399; font-weight:600;"><i class="fa-solid fa-circle-check"></i> Available Mentor</span>` : (item.is_mentor ? '<span style="color:#34d399; font-weight:600;"><i class="fa-solid fa-user-check"></i> Active Mentor &amp; Alumni</span>' : '<span style="color:#60a5fa;"><i class="fa-solid fa-graduation-cap"></i> Placed Alumni</span>')}</span>
                 </div>
 
                 ${isMentor ? 
                     `<button class="connect-btn" onclick='openMentorContactModal(${JSON.stringify(item)})' style="background: #10b981; border-color: #059669;">
                         <i class="fa-solid fa-address-book"></i> Connect &amp; View Contact Details
                     </button>` : 
-                    `<div style="display: flex; align-items: center; justify-content: center; padding: 9px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; font-size: 12.5px; color: #94a3b8;">
-                        <i class="fa-solid fa-circle-check" style="color: #10b981; margin-right: 6px;"></i> Verified Graduated Alumni
-                    </div>`
+                    (item.is_mentor ?
+                        `<button class="connect-btn" onclick='openMentorContactModal(${JSON.stringify(item)})' style="background: linear-gradient(90deg, #10b981, #2563eb); border-color: #10b981; font-size: 13px;">
+                            <i class="fa-solid fa-address-book"></i> Active Mentor &bull; Connect &rarr;
+                        </button>` :
+                        `<div style="display: flex; align-items: center; justify-content: center; padding: 9px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; font-size: 12.5px; color: #94a3b8;">
+                            <i class="fa-solid fa-circle-check" style="color: #10b981; margin-right: 6px;"></i> Verified Graduated Alumni
+                        </div>`
+                    )
                 }
             </div>
         `;

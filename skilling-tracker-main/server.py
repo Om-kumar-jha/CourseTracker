@@ -524,8 +524,8 @@ def register_alumni(alumni: AlumniRegister):
 @app.get("/api/alumni")
 def get_alumni(course: Optional[str] = None, search: Optional[str] = None, college: Optional[str] = None):
     try:
-        # Graduated Alumni Trail: only candidates who did not opt into active mentoring
-        query = {"placed": True, "is_mentor": {"$ne": True}}
+        # Graduated Alumni Trail: shows all graduated alumni (including active mentors)
+        query = {"placed": True}
         if college:
             query["college"] = {"$regex": college, "$options": "i"}
         if course:
