@@ -613,7 +613,7 @@ document.getElementById("alumniOnboardingForm").addEventListener("submit", async
 
     // Post to backend
     try {
-        await fetch("http://127.0.0.1:8000/api/alumni/register", {
+        await fetch("/api/alumni/register", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({

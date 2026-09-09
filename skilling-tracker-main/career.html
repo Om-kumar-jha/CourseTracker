@@ -292,8 +292,8 @@ let activeSkills = ['python', 'sql', 'javascript'];
 async function init() {
     try {
         const [candRes, jobRes] = await Promise.all([
-            fetch('http://127.0.0.1:8000/candidates'),
-            fetch('http://127.0.0.1:8000/api/jobs')
+            fetch('/candidates'),
+            fetch('/api/jobs')
         ]);
         candidateList = await candRes.json();
         allJobs = await jobRes.json();
@@ -403,7 +403,7 @@ function openPostJobModal() {
     const location = prompt("Enter City:", "Jaipur");
     const skills = prompt("Required Skills (comma separated):", "Solar PV, Electrical Wiring");
 
-    fetch('http://127.0.0.1:8000/api/jobs', {
+    fetch('/api/jobs', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({

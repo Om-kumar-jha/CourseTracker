@@ -369,7 +369,7 @@ let selectedCandidateData = null;
 
 async function loadCandidateList() {
     try {
-        const resp = await fetch('http://127.0.0.1:8000/candidates');
+        const resp = await fetch('/candidates');
         currentCandidates = await resp.json();
         const select = document.getElementById('candidateSelect');
         select.innerHTML = '';
@@ -393,7 +393,7 @@ async function loadSelectedCandidate() {
     const id = document.getElementById('candidateSelect').value;
     if (!id) return;
     try {
-        const resp = await fetch(`http://127.0.0.1:8000/candidates/${id}`);
+        const resp = await fetch(`/candidates/${id}`);
         selectedCandidateData = await resp.json();
         renderJourney(selectedCandidateData);
     } catch (err) {
@@ -497,7 +497,7 @@ async function advanceProgress(add) {
     const current = selectedCandidateData.training_progress || 35;
     const newProgress = Math.min(100, current + add);
     try {
-        await fetch('http://127.0.0.1:8000/training/progress', {
+        await fetch('/training/progress', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({

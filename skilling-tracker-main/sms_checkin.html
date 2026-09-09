@@ -317,7 +317,7 @@ async function sendReply() {
 
     // Send to backend API
     try {
-        const resp = await fetch('http://127.0.0.1:8000/api/sms/reply', {
+        const resp = await fetch('/api/sms/reply', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({

@@ -286,7 +286,7 @@ document.addEventListener('keydown', function(e) {
 <script>
 async function loadPolicymakerData() {
     try {
-        const resp = await fetch('http://127.0.0.1:8000/api/policymaker/scoring');
+        const resp = await fetch('/api/policymaker/scoring');
         const courses = await resp.json();
 
         const tbody = document.getElementById('scoringBody');

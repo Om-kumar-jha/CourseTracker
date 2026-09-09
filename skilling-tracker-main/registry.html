@@ -242,7 +242,7 @@ document.addEventListener('keydown', function(e) {
 
         // Send data to your FastAPI backend
         try {
-            const response = await fetch('http://127.0.0.1:8000/register', {
+            const response = await fetch('/register', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(candidateData)
@@ -261,7 +261,7 @@ document.addEventListener('keydown', function(e) {
     });
    async function loadCandidates() {
     try {
-        const response = await fetch('http://127.0.0.1:8000/candidates');
+        const response = await fetch('/candidates');
         const data = await response.json();
         
         const table = document.getElementById("candidateTable");
@@ -327,7 +327,7 @@ document.addEventListener('keydown', function(e) {
 }
 async function updateCandidate(id, newStatus) {
     try {
-        const response = await fetch(`http://127.0.0.1:8000/candidates/${id}?placed=${newStatus}`, {
+        const response = await fetch(`/candidates/${id}?placed=${newStatus}`, {
             method: 'PUT'
         });
         

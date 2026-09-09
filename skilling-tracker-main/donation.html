@@ -299,7 +299,7 @@ document.addEventListener('keydown', function(e) {
 <script>
 async function loadLedger() {
     try {
-        const resp = await fetch('http://127.0.0.1:8000/api/donations');
+        const resp = await fetch('/api/donations');
         const data = await resp.json();
 
         document.getElementById('kpiTotal').innerText = `INR ${Number(data.total_amount_inr).toLocaleString()}`;
@@ -343,7 +343,7 @@ async function submitDonation(e) {
     };
 
     try {
-        const resp = await fetch('http://127.0.0.1:8000/api/donations/donate', {
+        const resp = await fetch('/api/donations/donate', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify(payload)

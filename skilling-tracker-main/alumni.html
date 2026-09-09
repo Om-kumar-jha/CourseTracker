@@ -249,7 +249,7 @@ document.addEventListener('keydown', function(e) {
             <option value="Solar">Solar & Clean Energy</option>
             <option value="EV">Electric Vehicles & Auto</option>
         </select>
-        <button class="tab-btn active" onclick="openRegisterMentorModal()"><i class="fa-solid fa-plus"></i> Join as Mentor</button>
+        <a href="alumni_details.html" class="tab-btn active" style="text-decoration: none; display: inline-flex; align-items: center; gap: 8px;"><i class="fa-solid fa-plus"></i> Join as Mentor</a>
     </div>
 
     <!-- PROFILES GRID -->
@@ -333,15 +333,61 @@ let alumniData = [];
 async function loadData() {
     try {
         const [mentorsRes, alumniRes] = await Promise.all([
-            fetch('http://127.0.0.1:8000/api/mentors'),
-            fetch('http://127.0.0.1:8000/api/alumni')
+            fetch('/api/mentors'),
+            fetch('/api/alumni')
         ]);
-        mentorsData = await mentorsRes.json();
-        alumniData = await alumniRes.json();
-        render();
+        if (mentorsRes.ok) {
+            mentorsData = await mentorsRes.json();
+        }
+        if (alumniRes.ok) {
+            alumniData = await alumniRes.json();
+        }
     } catch (e) {
-        console.error("Failed to fetch alumni data:", e);
+        console.warn("Backend fetch notice (checking offline fallback):", e);
     }
+
+    // Client-side fallback: ensure locally registered alumni or mentor is immediately visible
+    try {
+        const userCat = localStorage.getItem("userCategory");
+        const isMentorLocal = localStorage.getItem("isMentor") === "true";
+        const localName = localStorage.getItem("userName");
+        const localCollege = localStorage.getItem("userCollege");
+        const localCourse = localStorage.getItem("userCourse");
+
+        if (userCat === "alumni" && localName) {
+            const localObj = {
+                name: localName,
+                profession: localStorage.getItem("userJobRole") || "Alumni Professional",
+                company: localStorage.getItem("userCompany") || "Industry Partner",
+                college: localCollege || "Verified Institution",
+                course: localCourse || "Specialized Certification",
+                course_rating: parseFloat(localStorage.getItem("userCourseRating")) || 5.0,
+                course_review: localStorage.getItem("userCourseReview") || "",
+                skills: JSON.parse(localStorage.getItem("userSkills") || '["Technical Skills", "Career Guidance"]'),
+                phone: localStorage.getItem("mentorPhone") || "",
+                email: localStorage.getItem("mentorEmail") || localStorage.getItem("userEmail") || "",
+                linkedin: localStorage.getItem("mentorLinkedin") || "",
+                availability: localStorage.getItem("mentorAvailability") || "Weekends / Flexible",
+                is_mentor: isMentorLocal
+            };
+
+            if (isMentorLocal) {
+                // If chosen YES for mentoring -> Show in Active Mentors
+                if (!mentorsData.some(m => m.name === localName || (localObj.phone && m.phone === localObj.phone))) {
+                    mentorsData.unshift(localObj);
+                }
+            } else {
+                // If chosen NO for mentoring -> Show in Graduated Alumni Trail
+                if (!alumniData.some(a => a.name === localName || (localCollege && a.college === localCollege))) {
+                    alumniData.unshift(localObj);
+                }
+            }
+        }
+    } catch (err) {
+        console.warn("Local storage fallback notice:", err);
+    }
+
+    render();
 }
 
 function switchTab(tab) {
