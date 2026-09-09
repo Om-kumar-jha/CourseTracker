@@ -99,6 +99,15 @@ class EmployerVerification(BaseModel):
     job_role: str
     salary: float
 
+class CareerProgressionUpdate(BaseModel):
+    candidate_id: Optional[str] = ""
+    email: Optional[str] = ""
+    promotions_count: int = 0
+    days_served: int = 0
+    company: Optional[str] = ""
+    job_role: Optional[str] = ""
+    salary: Optional[float] = 0
+
 class AlumniRegister(BaseModel):
     name: str
     email: Optional[str] = ""
@@ -110,6 +119,8 @@ class AlumniRegister(BaseModel):
     company: Optional[str] = "Verified Partner"
     job_role: Optional[str] = "Alumni Graduate"
     salary: Optional[float] = 0
+    promotions_count: Optional[int] = 0
+    days_served: Optional[int] = 0
     skills: Optional[List[str]] = ["Career Guidance"]
     location: Optional[str] = "India"
     is_mentor: Optional[bool] = False
@@ -376,6 +387,43 @@ def auth_login(creds: UserLogin):
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/candidate/progression")
+def update_career_progression(prog: CareerProgressionUpdate):
+    try:
+        query = {}
+        if prog.candidate_id and prog.candidate_id.strip():
+            cid = prog.candidate_id.strip()
+            try:
+                query["_id"] = ObjectId(cid)
+            except Exception:
+                query["_id"] = cid
+        elif prog.email and prog.email.strip():
+            query["email"] = prog.email.strip()
+        else:
+            raise HTTPException(status_code=400, detail="candidate_id or email required")
+
+        update_data = {
+            "promotions_count": int(prog.promotions_count or 0),
+            "days_served": int(prog.days_served or 0),
+            "retention_verified": True
+        }
+        if prog.company and prog.company.strip():
+            update_data["company"] = prog.company.strip()
+        if prog.job_role and prog.job_role.strip():
+            update_data["job_role"] = prog.job_role.strip()
+        if prog.salary:
+            update_data["salary"] = float(prog.salary)
+
+        res = candidates_collection.update_one(query, {"$set": update_data})
+        if res.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Candidate not found")
+
+        return {"status": "success", "message": "Career progression & days served updated successfully!"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 @app.get("/candidates")
 def get_candidates():

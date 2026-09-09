@@ -360,6 +360,30 @@
                     </div>
                 </div>
 
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="promotionsCount">
+                            <i class="fa-solid fa-arrow-trend-up" style="color: #34d399;"></i>
+                            How many times have you been promoted?
+                        </label>
+                        <div class="input-wrapper">
+                            <i class="fa-solid fa-award input-icon"></i>
+                            <input type="number" id="promotionsCount" class="form-control" placeholder="e.g. 1" min="0" value="0">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="daysServed">
+                            <i class="fa-solid fa-business-time" style="color: #60a5fa;"></i>
+                            How many days have you served at company?
+                        </label>
+                        <div class="input-wrapper">
+                            <i class="fa-solid fa-calendar-days input-icon"></i>
+                            <input type="number" id="daysServed" class="form-control" placeholder="e.g. 180 (or ~6 months)" min="0">
+                        </div>
+                    </div>
+                </div>
+
                 <div class="form-group">
                     <label for="skillsList">
                         <i class="fa-solid fa-bolt" style="color: #60a5fa;"></i>
@@ -588,6 +612,8 @@ document.getElementById("alumniOnboardingForm").addEventListener("submit", async
     const company = document.getElementById("companyName").value.trim() || "Verified Industry Partner";
     const jobRole = document.getElementById("jobRole").value.trim() || "Alumni Professional";
     const monthlySalary = parseFloat(document.getElementById("monthlySalary").value) || 0;
+    const promotionsCount = parseInt(document.getElementById("promotionsCount").value) || 0;
+    const daysServed = parseInt(document.getElementById("daysServed").value) || 0;
     const skillsRaw = document.getElementById("skillsList").value.trim();
     const skills = skillsRaw ? skillsRaw.split(",").map(s => s.trim()).filter(Boolean) : ["Career Guidance", "Technical Skills"];
     const course = document.getElementById("courseName").value.trim();
@@ -614,6 +640,8 @@ document.getElementById("alumniOnboardingForm").addEventListener("submit", async
     localStorage.setItem("userGraduation", gradYear);
     localStorage.setItem("userCompany", company);
     localStorage.setItem("userJobRole", jobRole);
+    localStorage.setItem("userPromotions", promotionsCount.toString());
+    localStorage.setItem("userDaysServed", daysServed.toString());
     localStorage.setItem("userCourse", course);
     localStorage.setItem("userCourseRating", rating.toString());
     localStorage.setItem("userCourseReview", review);
@@ -644,6 +672,8 @@ document.getElementById("alumniOnboardingForm").addEventListener("submit", async
                 company: company,
                 job_role: jobRole,
                 salary: monthlySalary,
+                promotions_count: promotionsCount,
+                days_served: daysServed,
                 skills: skills,
                 is_mentor: wantsToMentor,
                 phone: phone,
