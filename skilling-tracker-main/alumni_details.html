@@ -350,6 +350,17 @@
                 </div>
 
                 <div class="form-group">
+                    <label for="monthlySalary">
+                        <i class="fa-solid fa-indian-rupee-sign" style="color: #60a5fa;"></i>
+                        Monthly Starting Salary / Wage (INR/Month)
+                    </label>
+                    <div class="input-wrapper">
+                        <i class="fa-solid fa-money-bill-wave input-icon"></i>
+                        <input type="number" id="monthlySalary" class="form-control" placeholder="e.g. 32000" min="0">
+                    </div>
+                </div>
+
+                <div class="form-group">
                     <label for="skillsList">
                         <i class="fa-solid fa-bolt" style="color: #60a5fa;"></i>
                         Top Skills (Comma Separated)
@@ -576,6 +587,7 @@ document.getElementById("alumniOnboardingForm").addEventListener("submit", async
     const gradYear = document.getElementById("graduationYear").value;
     const company = document.getElementById("companyName").value.trim() || "Verified Industry Partner";
     const jobRole = document.getElementById("jobRole").value.trim() || "Alumni Professional";
+    const monthlySalary = parseFloat(document.getElementById("monthlySalary").value) || 0;
     const skillsRaw = document.getElementById("skillsList").value.trim();
     const skills = skillsRaw ? skillsRaw.split(",").map(s => s.trim()).filter(Boolean) : ["Career Guidance", "Technical Skills"];
     const course = document.getElementById("courseName").value.trim();

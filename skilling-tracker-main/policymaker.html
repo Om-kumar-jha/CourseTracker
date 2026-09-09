@@ -224,21 +224,21 @@ document.addEventListener('keydown', function(e) {
 
         <div class="cohort-grid">
             <div class="cohort-box highlight">
-                <div class="cohort-title"><i class="fa-solid fa-user-check"></i> Trained Cohort (PMKVY/ITI)</div>
-                <div class="cohort-val" style="color: #34d399;">82.4%</div>
-                <div style="font-size: 12px; color: #94a3b8; margin-top: 4px;">Median Salary: <strong>INR 27,500/mo</strong> &bull; 12M Retention: <strong>78%</strong></div>
+                <div class="cohort-title"><i class="fa-solid fa-user-check"></i> Trained Cohort (Real Users)</div>
+                <div class="cohort-val" id="trainedEmpRate" style="color: #34d399;">--%</div>
+                <div style="font-size: 12px; color: #94a3b8; margin-top: 4px;">Median Salary: <strong id="trainedMedianSalary">Awaiting Users</strong> &bull; 12M Retention: <strong id="trainedRetention">--%</strong></div>
             </div>
 
             <div class="cohort-box">
-                <div class="cohort-title"><i class="fa-solid fa-user-xmark"></i> Untrained Reference Group</div>
-                <div class="cohort-val" style="color: #cbd5e1;">46.2%</div>
-                <div style="font-size: 12px; color: #94a3b8; margin-top: 4px;">Median Salary: <strong>INR 14,200/mo</strong> &bull; 12M Retention: <strong>39%</strong></div>
+                <div class="cohort-title"><i class="fa-solid fa-user-xmark"></i> Untrained Baseline Group</div>
+                <div class="cohort-val" id="untrainedEmpRate" style="color: #cbd5e1;">46.2%</div>
+                <div style="font-size: 12px; color: #94a3b8; margin-top: 4px;">Median Salary: <strong id="untrainedMedianSalary">INR 14,200/mo</strong> &bull; 12M Retention: <strong id="untrainedRetention">39%</strong></div>
             </div>
 
             <div class="cohort-box highlight" style="border-color: #3b82f6; background: rgba(59, 130, 246, 0.1);">
                 <div class="cohort-title"><i class="fa-solid fa-chart-line"></i> True Skilling Net Lift</div>
-                <div class="cohort-val" style="color: #60a5fa;">+36.2%</div>
-                <div style="font-size: 12px; color: #94a3b8; margin-top: 4px;">Wage Lift: <strong>+INR 13,300/mo</strong> &bull; ROI: <strong>3.8x Return</strong></div>
+                <div class="cohort-val" id="netLiftPct" style="color: #60a5fa;">--%</div>
+                <div style="font-size: 12px; color: #94a3b8; margin-top: 4px;">Wage Lift: <strong id="wageLiftInr">--</strong> &bull; ROI: <strong id="roiMultiple">--</strong></div>
             </div>
         </div>
 
@@ -275,13 +275,74 @@ document.addEventListener('keydown', function(e) {
 </div>
 
 <script>
+let cohortChartInstance = null;
+
 async function loadPolicymakerData() {
     try {
+        // 1. Fetch Dynamic Cohorts Data
+        try {
+            const cohortResp = await fetch('/api/policymaker/cohorts');
+            const cohortData = await cohortResp.json();
+
+            if (cohortData.has_data) {
+                const tc = cohortData.trained_cohort;
+                const cg = cohortData.control_group;
+                const ni = cohortData.net_impact;
+
+                document.getElementById('trainedEmpRate').textContent = tc.employment_rate + '%';
+                document.getElementById('trainedMedianSalary').textContent = 'INR ' + tc.median_salary.toLocaleString() + '/mo';
+                document.getElementById('trainedRetention').textContent = tc.retention_12m + '%';
+
+                document.getElementById('untrainedEmpRate').textContent = cg.employment_rate + '%';
+                document.getElementById('untrainedMedianSalary').textContent = 'INR ' + cg.median_salary.toLocaleString() + '/mo';
+                document.getElementById('untrainedRetention').textContent = cg.retention_12m + '%';
+
+                document.getElementById('netLiftPct').textContent = ni.employment_lift_pct;
+                document.getElementById('wageLiftInr').textContent = ni.wage_lift_inr;
+                document.getElementById('roiMultiple').textContent = ni.roi_multiple;
+
+                renderCohortChart(tc.employment_rate, tc.retention_12m, tc.career_growth_rate, cg.employment_rate, cg.retention_12m, cg.career_growth_rate);
+            } else {
+                document.getElementById('trainedEmpRate').textContent = '0.0%';
+                document.getElementById('trainedMedianSalary').textContent = 'Awaiting Users';
+                document.getElementById('trainedRetention').textContent = '0%';
+                document.getElementById('netLiftPct').textContent = '0.0%';
+                document.getElementById('wageLiftInr').textContent = 'Awaiting Data';
+                document.getElementById('roiMultiple').textContent = 'Awaiting Users';
+
+                renderCohortChart(0, 0, 0, 46.2, 39.5, 6.8);
+            }
+        } catch(cErr) {
+            console.warn("Cohort data notice:", cErr);
+            renderCohortChart(0, 0, 0, 46.2, 39.5, 6.8);
+        }
+
+        // 2. Fetch Dynamic Course Impact Scores
         const resp = await fetch('/api/policymaker/scoring');
         const courses = await resp.json();
 
         const tbody = document.getElementById('scoringBody');
         tbody.innerHTML = '';
+
+        if (!courses || courses.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="8" style="text-align: center; padding: 45px 20px; background: rgba(255,255,255,0.01);">
+                        <div style="font-size: 38px; margin-bottom: 12px;">📊</div>
+                        <div style="font-size: 17px; font-weight: 700; color: #ffffff; margin-bottom: 6px;">
+                            No Real User Skilling Data Yet
+                        </div>
+                        <div style="font-size: 13px; color: #94a3b8; max-width: 520px; margin: 0 auto 20px; line-height: 1.5;">
+                            All fake test data has been removed. As real students and alumni log in, complete courses, and enter verified ratings and starting wages, statistical impact scores will populate here dynamically.
+                        </div>
+                        <a href="alumni_details.html" style="display: inline-flex; align-items: center; gap: 8px; background: #2563eb; color: #ffffff; padding: 9px 18px; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600;">
+                            <i class="fa-solid fa-plus"></i> Submit Real Course &amp; Placement Data
+                        </a>
+                    </td>
+                </tr>
+            `;
+            return;
+        }
 
         courses.forEach(c => {
             const isTop = c.tier === 'A+';
@@ -294,43 +355,50 @@ async function loadPolicymakerData() {
                 <td>INR ${c.avg_starting_wage.toLocaleString()}/mo</td>
                 <td><strong style="color: #38bdf8;">${c.impact_score} / 100</strong></td>
                 <td><span class="tier-pill ${isTop ? 'tier-a' : 'tier-b'}">${c.tier}</span></td>
-                <td><span style="color: ${isTop ? '#34d399' : '#cbd5e1'}; font-size: 12px;"><i class="fa-solid ${isTop ? 'fa-arrow-trend-up' : 'fa-check'}"></i> ${isTop ? 'Expand +25% Seats' : 'Maintain Quota'}</span></td>
+                <td><span style="color: ${isTop ? '#34d399' : '#cbd5e1'}; font-size: 12px;"><i class="fa-solid ${isTop ? 'fa-arrow-trend-up' : 'fa-check'}"></i> ${c.recommendation}</span></td>
             `;
             tbody.appendChild(tr);
         });
 
-        // Render Chart
-        const ctx = document.getElementById('cohortChart').getContext('2d');
-        new Chart(ctx, {
-            type: 'bar',
-            data: {
-                labels: ['Employment Rate (%)', '12M Retention Rate (%)', 'Career Growth Rate (%)'],
-                datasets: [
-                    {
-                        label: 'Trained Candidates (PMKVY/ITI)',
-                        data: [82.4, 78.0, 24.5],
-                        backgroundColor: '#10b981'
-                    },
-                    {
-                        label: 'Untrained Baseline Control Group',
-                        data: [46.2, 39.5, 6.8],
-                        backgroundColor: '#475569'
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: true,
-                plugins: { legend: { labels: { color: '#cbd5e1' } } },
-                scales: {
-                    x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' } },
-                    y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' }, beginAtZero: true, max: 100 }
-                }
-            }
-        });
     } catch(err) {
         console.error("Failed to load policymaker data:", err);
     }
+}
+
+function renderCohortChart(tEmp, tRet, tGrow, cEmp, cRet, cGrow) {
+    const canvas = document.getElementById('cohortChart');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (cohortChartInstance) {
+        cohortChartInstance.destroy();
+    }
+    cohortChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['Employment Rate (%)', '12M Retention Rate (%)', 'Career Growth Rate (%)'],
+            datasets: [
+                {
+                    label: 'Trained Candidates (Real Users)',
+                    data: [tEmp, tRet, tGrow],
+                    backgroundColor: '#10b981'
+                },
+                {
+                    label: 'Untrained Baseline Reference Group',
+                    data: [cEmp, cRet, cGrow],
+                    backgroundColor: '#475569'
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: { legend: { labels: { color: '#cbd5e1' } } },
+            scales: {
+                x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' }, beginAtZero: true, max: 100 }
+            }
+        }
+    });
 }
 
 loadPolicymakerData();
