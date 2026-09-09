@@ -935,9 +935,13 @@ def impact_dashboard():
         certified = candidates_collection.count_documents({"certified": True})
         verified = candidates_collection.count_documents({"placement_verified": True})
 
-        placement_rate = round((placed / total) * 100, 2) if total else 0
-        certification_rate = round((certified / total) * 100, 2) if total else 0
-        verification_rate = round((verified / total) * 100, 2) if total else 0
+        placement_rate = round((placed / total) * 100, 1) if total else 0
+        certification_rate = round((certified / total) * 100, 1) if total else 0
+        verification_rate = round((verified / total) * 100, 1) if total else 0
+
+        candidates = list(candidates_collection.find())
+        salaries = [float(c.get("salary") or 0) for c in candidates if c.get("salary")]
+        avg_salary = round(sum(salaries) / len(salaries)) if salaries else 0
 
         return {
             "total_candidates": total,
@@ -946,7 +950,8 @@ def impact_dashboard():
             "verified_placements": verified,
             "placement_rate": placement_rate,
             "certification_rate": certification_rate,
-            "verification_rate": verification_rate
+            "verification_rate": verification_rate,
+            "avg_salary": avg_salary
         }
     except Exception as e:
         return {
