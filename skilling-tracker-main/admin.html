@@ -302,15 +302,16 @@ document.addEventListener('keydown', function(e) {
 
         <div class="cohort-grid">
             <div class="cohort-box highlight">
-                <div class="cohort-title"><i class="fa-solid fa-user-check"></i> Trained Cohort (Real Users)</div>
+                <div class="cohort-title"><i class="fa-solid fa-user-check"></i> Trained Cohort <span class="badge badge-green" style="font-size: 10px; padding: 2px 6px; margin-left: 4px;">LIVE PLATFORM DATA</span></div>
                 <div class="cohort-val" id="trainedEmpRate" style="color: #34d399;">--%</div>
                 <div style="font-size: 12px; color: #94a3b8; margin-top: 4px;">Median Salary: <strong id="trainedMedianSalary">Awaiting Users</strong> &bull; 12M Retention: <strong id="trainedRetention">--%</strong></div>
             </div>
 
             <div class="cohort-box">
-                <div class="cohort-title"><i class="fa-solid fa-user-xmark"></i> Untrained Baseline Group</div>
+                <div class="cohort-title"><i class="fa-solid fa-chart-pie"></i> Untrained Baseline Group <span class="badge" style="background: rgba(59,130,246,0.2); color: #93c5fd; border: 1px solid rgba(59,130,246,0.4); font-size: 10px; padding: 2px 6px; margin-left: 4px;" title="NSSO Periodic Labour Force Survey (PLFS 2023-24) vocational control cohort">MODELED PLFS BENCHMARK</span></div>
                 <div class="cohort-val" id="untrainedEmpRate" style="color: #cbd5e1;">46.2%</div>
                 <div style="font-size: 12px; color: #94a3b8; margin-top: 4px;">Median Salary: <strong id="untrainedMedianSalary">INR 14,200/mo</strong> &bull; 12M Retention: <strong id="untrainedRetention">39%</strong></div>
+                <div style="font-size: 10.5px; color: #64748b; margin-top: 3px;">Reference cohort: NSSO PLFS 2023-24 Control Group</div>
             </div>
 
             <div class="cohort-box highlight" style="border-color: #3b82f6; background: rgba(59, 130, 246, 0.1);">
