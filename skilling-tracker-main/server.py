@@ -1730,12 +1730,16 @@ def process_sms_reply(payload: SMSCheckInPayload):
         salary = candidate.get("salary") or 28000.0
         company = candidate.get("company") or "SMS Verified Workplace"
         
-        # Check negative signals
-        if any(neg in msg for neg in ["not employed", "no", "unemployed", "jobless", "seeking", "left"]):
-            employed = False
-            salary = 0.0
-            company = "Seeking Job"
-        elif "2" in msg and ("1" not in msg or msg.strip() == "2"):
+        # Check negative signals (use regex word boundaries to avoid false positives like 'now' matching 'no')
+        is_neg = False
+        if re.search(r'\b(not employed|unemployed|jobless|no job|left job)\b', msg):
+            is_neg = True
+        elif re.search(r'\bno\b', msg) and not re.search(r'\b(yes|working|employed|salary|promoted|promotion)\b', msg):
+            is_neg = True
+        elif msg.strip() == "2" or (msg.startswith("2") and "1" not in msg):
+            is_neg = True
+
+        if is_neg:
             employed = False
             salary = 0.0
             company = "Seeking Job"
@@ -1743,7 +1747,7 @@ def process_sms_reply(payload: SMSCheckInPayload):
         # Check promotion signal
         promoted = False
         cur_promos = candidate.get("promotions_count", 0)
-        if any(w in msg for w in ["promote", "promoted", "increment", "senior", "hike", "raise"]):
+        if any(w in msg for w in ["promote", "promoted", "promotion", "promotions", "increment", "senior", "hike", "raise"]):
             promoted = True
             cur_promos += 1
 
