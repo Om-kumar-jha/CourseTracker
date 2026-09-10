@@ -68,8 +68,14 @@
     </div>
 
     <!-- TOP RIGHT: Logout -->
-    <div>
-        <a href="index1.html" onclick="localStorage.removeItem('userLoggedIn')" style="color: #f87171; text-decoration: none; font-size: 13px; font-weight: 600; padding: 6px 14px; border: 1px solid rgba(248, 113, 113, 0.4); border-radius: 6px; transition: 0.2s; display: inline-flex; align-items: center; gap: 6px;">🚪 Logout</a>
+    <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+        <a href="admin_login.html" id="adminPortalNavBtn" title="Administrative Portal" style="color: #38bdf8; text-decoration: none; font-size: 12.5px; font-weight: 700; padding: 6px 12px; border: 1.5px solid rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.12); border-radius: 6px; transition: all 0.2s ease; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 0 10px rgba(56, 189, 248, 0.2); white-space: nowrap;">
+            <i class="fa-solid fa-shield-halved" style="color: #38bdf8; font-size: 13px;"></i>
+            <span>Admin</span>
+        </a>
+        <a href="index1.html" onclick="localStorage.removeItem('userLoggedIn')" style="color: #f87171; text-decoration: none; font-size: 12.5px; font-weight: 600; padding: 6px 12px; border: 1px solid rgba(248, 113, 113, 0.4); border-radius: 6px; transition: 0.2s; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;">
+            🚪 Logout
+        </a>
     </div>
 </nav>
 
@@ -160,6 +166,7 @@
 
     <!-- Drawer Footer -->
     <div style="padding: 14px 16px; border-top: 1px solid #1e293b; background: #0b1120;">
+        <a href="admin_login.html" id="adminPortalNavBtn" title="Administrative Portal" style="color: #38bdf8; text-decoration: none; font-size: 13px; font-weight: 600; padding: 6px 14px; border: 1px solid rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.12); border-radius: 6px; transition: 0.2s; display: inline-flex; align-items: center; gap: 6px; margin-right: 10px;">🛡️ Admin</a>
         <a href="index1.html" onclick="localStorage.removeItem('userLoggedIn')" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px; background: rgba(248, 113, 113, 0.1); border: 1px solid rgba(248, 113, 113, 0.3); color: #f87171; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600; box-sizing: border-box; transition: 0.2s;">
             <span>🚪</span> Logout
         </a>
@@ -206,6 +213,39 @@ document.addEventListener('keydown', function(e) {
         <p>Evidence-based funding, statistical course scoring, and cohort counterfactual comparisons</p>
     </div>
 
+        <!-- DATA POLICY NOTICE -->
+    <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px; padding: 10px 16px; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: #93c5fd;">
+        <i class="fa-solid fa-shield-halved" style="color: #38bdf8; font-size: 15px;"></i>
+        <span><strong>Verified Skilling Policy:</strong> Placement and certification rates evaluate certified program alumni only. Registered freshers currently undergoing training are strictly excluded from employment rate calculations.</span>
+    </div>
+
+    <!-- REAL-USER KPI METRICS -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px;">
+        <div class="card" style="margin-bottom: 0; padding: 18px 20px;">
+            <div style="font-size: 12px; color: #64748b; font-weight: 700; text-transform: uppercase;"><i class="fa-solid fa-users" style="color: #60a5fa;"></i> Evaluated Alumni</div>
+            <div id="pmTotal" style="font-size: 26px; font-weight: 800; color: #ffffff; margin-top: 6px;">--</div>
+            <div style="font-size: 11px; color: #94a3b8; margin-top: 4px;">Freshers excluded from denominator</div>
+        </div>
+
+        <div class="card" style="margin-bottom: 0; padding: 18px 20px;">
+            <div style="font-size: 12px; color: #64748b; font-weight: 700; text-transform: uppercase;"><i class="fa-solid fa-briefcase" style="color: #34d399;"></i> Placement Rate</div>
+            <div id="pmPlacement" style="font-size: 26px; font-weight: 800; color: #34d399; margin-top: 6px;">--%</div>
+            <div style="font-size: 11px; color: #94a3b8; margin-top: 4px;">Verified alumni transitions</div>
+        </div>
+
+        <div class="card" style="margin-bottom: 0; padding: 18px 20px;">
+            <div style="font-size: 12px; color: #64748b; font-weight: 700; text-transform: uppercase;"><i class="fa-solid fa-certificate" style="color: #38bdf8;"></i> Certification Rate</div>
+            <div id="pmCertification" style="font-size: 26px; font-weight: 800; color: #38bdf8; margin-top: 6px;">--%</div>
+            <div style="font-size: 11px; color: #94a3b8; margin-top: 4px;">Alumni skilling completions</div>
+        </div>
+
+        <div class="card" style="margin-bottom: 0; padding: 18px 20px;">
+            <div style="font-size: 12px; color: #64748b; font-weight: 700; text-transform: uppercase;"><i class="fa-solid fa-indian-rupee-sign" style="color: #f59e0b;"></i> Avg Starting Wage</div>
+            <div id="pmAvgSalary" style="font-size: 26px; font-weight: 800; color: #f59e0b; margin-top: 6px;">--</div>
+            <div style="font-size: 11px; color: #94a3b8; margin-top: 4px;">Verified compensation record</div>
+        </div>
+    </div>
+
     <!-- COHORT COMPARISON -->
     <div class="card">
         <h2><i class="fa-solid fa-code-compare"></i> Cohort Comparison (Skilling Intervention vs Baseline Control)</h2>
@@ -243,6 +283,23 @@ document.addEventListener('keydown', function(e) {
 let cohortChartInstance = null;
 
 async function loadPolicymakerData() {
+
+        // Load Real Impact Metrics for Policymakers
+        try {
+            const impactResp = await fetch("/dashboard/impact");
+            const impactData = await impactResp.json();
+            const totalEl = document.getElementById("pmTotal");
+            if (totalEl) totalEl.innerText = impactData.total_candidates || "0";
+            const placeEl = document.getElementById("pmPlacement");
+            if (placeEl) placeEl.innerText = (impactData.placement_rate || 0) + "%";
+            const certEl = document.getElementById("pmCertification");
+            if (certEl) certEl.innerText = (impactData.certification_rate || 0) + "%";
+            const salEl = document.getElementById("pmAvgSalary");
+            if (salEl) salEl.innerText = impactData.avg_salary ? ("INR " + impactData.avg_salary.toLocaleString() + "/mo") : "Awaiting Data";
+        } catch(iErr) {
+            console.warn("Impact metrics notice:", iErr);
+        }
+
     try {
         // 1. Fetch Dynamic Cohorts Data
         try {

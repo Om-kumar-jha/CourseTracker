@@ -77,8 +77,14 @@
     </div>
 
     <!-- TOP RIGHT: Logout -->
-    <div>
-        <a href="index1.html" onclick="localStorage.removeItem('userLoggedIn')" style="color: #f87171; text-decoration: none; font-size: 13px; font-weight: 600; padding: 6px 14px; border: 1px solid rgba(248, 113, 113, 0.4); border-radius: 6px; transition: 0.2s; display: inline-flex; align-items: center; gap: 6px;">🚪 Logout</a>
+    <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+        <a href="admin_login.html" id="adminPortalNavBtn" title="Administrative Portal" style="color: #38bdf8; text-decoration: none; font-size: 12.5px; font-weight: 700; padding: 6px 12px; border: 1.5px solid rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.12); border-radius: 6px; transition: all 0.2s ease; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 0 10px rgba(56, 189, 248, 0.2); white-space: nowrap;">
+            <i class="fa-solid fa-shield-halved" style="color: #38bdf8; font-size: 13px;"></i>
+            <span>Admin</span>
+        </a>
+        <a href="index1.html" onclick="localStorage.removeItem('userLoggedIn')" style="color: #f87171; text-decoration: none; font-size: 12.5px; font-weight: 600; padding: 6px 12px; border: 1px solid rgba(248, 113, 113, 0.4); border-radius: 6px; transition: 0.2s; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;">
+            🚪 Logout
+        </a>
     </div>
 </nav>
 
@@ -169,6 +175,7 @@
 
     <!-- Drawer Footer -->
     <div style="padding: 14px 16px; border-top: 1px solid #1e293b; background: #0b1120;">
+        <a href="admin_login.html" id="adminPortalNavBtn" title="Administrative Portal" style="color: #38bdf8; text-decoration: none; font-size: 13px; font-weight: 600; padding: 6px 14px; border: 1px solid rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.12); border-radius: 6px; transition: 0.2s; display: inline-flex; align-items: center; gap: 6px; margin-right: 10px;">🛡️ Admin</a>
         <a href="index1.html" onclick="localStorage.removeItem('userLoggedIn')" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px; background: rgba(248, 113, 113, 0.1); border: 1px solid rgba(248, 113, 113, 0.3); color: #f87171; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600; box-sizing: border-box; transition: 0.2s;">
             <span>🚪</span> Logout
         </a>

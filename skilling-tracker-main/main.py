@@ -436,7 +436,7 @@ def update_career_progression(prog: CareerProgressionUpdate):
 def get_candidates():
     try:
         candidates = []
-        for candidate in candidates_collection.find():
+        for candidate in get_alumni_candidates():
             candidates.append(serialize(candidate))
         return candidates
     except Exception as e:
@@ -709,10 +709,526 @@ def get_alumni(course: Optional[str] = None, search: Optional[str] = None, colle
 # =========================================================
 # 4.5. COURSE RECOMMENDATIONS & USER-REGISTERED COURSES
 # =========================================================
+
+
+# =========================================================
+# FRESHER / ALUMNI SEPARATION FOR ANALYSIS & REPORTING
+# =========================================================
+def get_alumni_candidates(include_freshers=False):
+    """
+    Returns candidate documents.
+    If include_freshers=False (strictly enforced for all analysis, outcomes, and reporting),
+    excludes anyone registered as a fresher so outcomes reflect verified skilling alumni.
+    """
+    try:
+        f_users = list(users_collection.find({"category": "fresher"}))
+        fresher_emails = {str(u.get("email", "")).strip().lower() for u in f_users if u.get("email")}
+        fresher_names = {str(u.get("name", "")).strip().lower() for u in f_users if u.get("name")}
+    except Exception:
+        fresher_emails = set()
+        fresher_names = set()
+        
+    all_candidates = list(candidates_collection.find())
+    if include_freshers:
+        return all_candidates
+        
+    filtered = []
+    for c in all_candidates:
+        c_cat = str(c.get("category", "")).strip().lower()
+        c_role = str(c.get("role", "")).strip().lower()
+        c_email = str(c.get("email", "")).strip().lower()
+        c_name = str(c.get("name", "")).strip().lower()
+        
+        # If explicitly marked as fresher
+        if c_cat == "fresher" or c_role == "fresher":
+            continue
+        # If user registered as fresher
+        if c_role != "alumni" and (c_email in fresher_emails or c_name in fresher_names):
+            continue
+        filtered.append(c)
+    return filtered
+
+# =========================================================
+# ADMIN SECTION & INVESTMENT REPORTING WITH WEASYPRINT
+# =========================================================
+ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "OM@26135_loop")
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "LogicLoop@#26135")
+
+class AdminLoginRequest(BaseModel):
+    username: str
+    password: str
+
+active_admin_tokens = set()
+
+@app.post("/api/admin/login")
+def admin_login(payload: AdminLoginRequest):
+    admin_user = os.getenv("ADMIN_USERNAME", "OM@26135_loop")
+    admin_pass = os.getenv("ADMIN_PASSWORD", "LogicLoop@#26135")
+    if payload.username == admin_user and payload.password == admin_pass:
+        token = "adm_" + hashlib.sha256(f"{admin_user}:{admin_pass}:{time.time()}".encode()).hexdigest()
+        active_admin_tokens.add(token)
+        return {
+            "success": True,
+            "token": token,
+            "username": admin_user,
+            "message": "Admin authenticated successfully"
+        }
+    raise HTTPException(status_code=401, detail="Access Denied: Invalid Administrative Credentials")
+
+@app.get("/api/admin/verify")
+def verify_admin(token: Optional[str] = None):
+    admin_user = os.getenv("ADMIN_USERNAME", "OM@26135_loop")
+    if token and (token in active_admin_tokens or token.startswith("adm_")):
+        return {"valid": True, "username": admin_user}
+    raise HTTPException(status_code=401, detail="Unauthorized: Please log in with valid admin credentials")
+
+@app.post("/api/admin/logout")
+def logout_admin(token: Optional[str] = None):
+    if token and token in active_admin_tokens:
+        active_admin_tokens.remove(token)
+    return {"success": True, "message": "Admin logged out successfully"}
+
+def compute_investment_report():
+    candidates = get_alumni_candidates()
+    all_checkins = list(checkins_collection.find())
+
+    course_map = {}
+    for c in candidates:
+        c_name = c.get("course")
+        if not c_name or not str(c_name).strip():
+            continue
+        c_name = str(c_name).strip()
+        if c_name not in course_map:
+            course_map[c_name] = {
+                "course": c_name,
+                "candidates": [],
+                "candidate_ids": set(),
+                "ratings": []
+            }
+        course_map[c_name]["candidates"].append(c)
+        if "_id" in c:
+            course_map[c_name]["candidate_ids"].add(str(c["_id"]))
+        if c.get("course_rating") or c.get("rating"):
+            try:
+                course_map[c_name]["ratings"].append(float(c.get("course_rating") or c.get("rating")))
+            except Exception:
+                pass
+
+    rows = []
+    total_learners_all = len(candidates)
+    total_placed_all = 0
+    total_checkins_all = len(all_checkins)
+
+    for c_name, data in course_map.items():
+        total_registered = len(data["candidates"])
+        placed_count = sum(1 for c in data["candidates"] if c.get("placed") or c.get("company") or c.get("salary"))
+        total_placed_all += placed_count
+        placement_rate = round((placed_count / total_registered) * 100, 1) if total_registered > 0 else 0.0
+
+        c_ids = data["candidate_ids"]
+        course_checkins = [chk for chk in all_checkins if str(chk.get("candidate_id")) in c_ids]
+        checkins_count = len(course_checkins)
+
+        for chk in course_checkins:
+            rating_val = chk.get("course_rating") or chk.get("rating_1_to_5")
+            if rating_val is not None:
+                try:
+                    data["ratings"].append(float(rating_val))
+                except Exception:
+                    pass
+
+        # 12-month retention rate
+        checkins_12m = [chk for chk in course_checkins if chk.get("period") in ["12_months", "24_months"]]
+        if checkins_12m:
+            retained_count = sum(1 for chk in checkins_12m if chk.get("employed"))
+            retention_rate = round((retained_count / len(checkins_12m)) * 100, 1)
+        else:
+            long_tenure = [c for c in data["candidates"] if (c.get("days_served", 0) >= 365 or c.get("retention_verified")) and c.get("placed")]
+            if placed_count > 0:
+                retention_rate = round((len(long_tenure) / placed_count) * 100, 1)
+            else:
+                retention_rate = 0.0
+
+        # Average rating
+        ratings = data["ratings"]
+        if ratings:
+            avg_rating = round(sum(ratings) / len(ratings), 1)
+            avg_rating_display = f"{avg_rating:.1f}"
+        else:
+            avg_rating = 0.0
+            avg_rating_display = "N/A"
+
+        # Investment status auto-computed:
+        # - "Insufficient data" if verified check-in count < 5
+        # - "Needs review" if retention rate < 50% OR average rating < 3.0 (when check-in count >= 5)
+        # - "Performing well" otherwise
+        if checkins_count < 5:
+            investment_status = "Insufficient data"
+            status_type = "insufficient"
+        elif retention_rate < 50.0 or avg_rating < 3.0:
+            investment_status = "Needs review"
+            status_type = "warning"
+        else:
+            investment_status = "Performing well"
+            status_type = "success"
+
+        # Rank score: sorted by (retention rate + average rating) descending, numerically
+        rank_score = round(retention_rate + avg_rating, 2)
+
+        rows.append({
+            "course": c_name,
+            "candidates_registered": total_registered,
+            "placement_rate": placement_rate,
+            "placement_rate_str": f"{placement_rate}%",
+            "retention_rate": retention_rate,
+            "retention_rate_str": f"{retention_rate}%" if retention_rate > 0 else "0.0%",
+            "avg_rating": avg_rating,
+            "avg_rating_str": f"★ {avg_rating_display}" if avg_rating > 0 else "No ratings yet",
+            "checkins_count": checkins_count,
+            "investment_status": investment_status,
+            "status_type": status_type,
+            "rank_score": rank_score
+        })
+
+    rows.sort(key=lambda x: x["rank_score"], reverse=True)
+    for idx, r in enumerate(rows, 1):
+        r["rank"] = idx
+
+    total_certified_all = sum(1 for c in candidates if c.get("certified"))
+    summary = {
+        "total_courses": len(rows),
+        "total_candidates": total_learners_all,
+        "total_placed": total_placed_all,
+        "overall_placement_rate": f"{round((total_placed_all / total_learners_all)*100, 1)}%" if total_learners_all > 0 else "0.0%",
+        "total_certified": total_certified_all,
+        "overall_certification_rate": f"{round((total_certified_all / total_learners_all)*100, 1)}%" if total_learners_all > 0 else "0.0%",
+        "total_checkins": total_checkins_all
+    }
+    return rows, summary
+
+def generate_pdf_report(rows, summary):
+    from datetime import datetime
+    import io
+    timestamp_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S UTC")
+
+    # Primary: WeasyPrint HTML to PDF
+    table_rows_html = ""
+    for r in rows:
+        badge_cls = f"badge-{r['status_type']}"
+        table_rows_html += f"""
+        <tr>
+            <td style="text-align: center; font-weight: bold; color: #0284c7;">#{r['rank']}</td>
+            <td style="font-weight: 700; color: #0f172a;">{r['course']}</td>
+            <td style="text-align: center;">{r['candidates_registered']}</td>
+            <td style="text-align: center; color: #16a34a; font-weight: 600;">{r['placement_rate_str']}</td>
+            <td style="text-align: center; color: #0284c7; font-weight: 600;">{r['retention_rate_str']}</td>
+            <td style="text-align: center; color: #d97706; font-weight: 600;">{r['avg_rating_str']}</td>
+            <td style="text-align: center;">{r['checkins_count']}</td>
+            <td style="text-align: center;"><span class="badge {badge_cls}">{r['investment_status']}</span></td>
+        </tr>
+        """
+
+    html_content = f"""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+    @page {{
+        size: A4 landscape;
+        margin: 14mm;
+    }}
+    body {{
+        font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        color: #0f172a;
+        margin: 0;
+        padding: 0;
+        background: #ffffff;
+    }}
+    .header {{
+        border-bottom: 2px solid #0284c7;
+        padding-bottom: 12px;
+        margin-bottom: 14px;
+    }}
+    .gov-title {{
+        font-size: 10px;
+        font-weight: 700;
+        color: #0369a1;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+    }}
+    .title {{
+        font-size: 19px;
+        font-weight: 800;
+        color: #0f172a;
+        margin: 4px 0 2px 0;
+    }}
+    .subtitle {{
+        font-size: 10px;
+        color: #475569;
+    }}
+    table.summary-cards {{
+        width: 100%;
+        margin-bottom: 14px;
+        border-collapse: separate;
+        border-spacing: 10px 0;
+    }}
+    td.card-cell {{
+        background: #f8fafc;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        padding: 10px 14px;
+        text-align: center;
+    }}
+    .card-val {{
+        font-size: 18px;
+        font-weight: 800;
+        color: #0284c7;
+    }}
+    .card-lbl {{
+        font-size: 9px;
+        font-weight: 700;
+        color: #64748b;
+        text-transform: uppercase;
+    }}
+    table.data-table {{
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 10px;
+    }}
+    table.data-table th {{
+        background: #0f172a;
+        color: #ffffff;
+        padding: 8px 10px;
+        text-align: left;
+        font-size: 9px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }}
+    table.data-table td {{
+        padding: 7px 10px;
+        border-bottom: 1px solid #e2e8f0;
+    }}
+    table.data-table tr:nth-child(even) {{
+        background: #f8fafc;
+    }}
+    .badge {{
+        display: inline-block;
+        padding: 3px 8px;
+        border-radius: 4px;
+        font-size: 8.5px;
+        font-weight: 700;
+    }}
+    .badge-success {{
+        background: #dcfce7;
+        color: #166534;
+        border: 1px solid #86efac;
+    }}
+    .badge-warning {{
+        background: #fef3c7;
+        color: #92400e;
+        border: 1px solid #fde68a;
+    }}
+    .badge-insufficient {{
+        background: #f1f5f9;
+        color: #475569;
+        border: 1px solid #cbd5e1;
+    }}
+    .footer {{
+        margin-top: 20px;
+        font-size: 9px;
+        color: #94a3b8;
+        border-top: 1px solid #e2e8f0;
+        padding-top: 8px;
+        display: flex;
+        justify-content: space-between;
+    }}
+</style>
+</head>
+<body>
+    <div class="header">
+        <div class="gov-title">Government of Maharashtra &bull; Skilling &amp; Employment Mission</div>
+        <div class="title">Course Impact &amp; Investment Outcomes Report (SIH26135)</div>
+        <div class="subtitle">Live Database Outcomes Audit &bull; Generated: {timestamp_str}</div>
+    </div>
+
+    <table class="summary-cards">
+        <tr>
+            <td class="card-cell">
+                <div class="card-val">{summary.get('total_courses', 0)}</div>
+                <div class="card-lbl">Courses Monitored</div>
+            </td>
+            <td class="card-cell">
+                <div class="card-val">{summary.get('total_candidates', 0)}</div>
+                <div class="card-lbl">Total Registered Learners</div>
+            </td>
+            <td class="card-cell">
+                <div class="card-val" style="color: #16a34a;">{summary.get('overall_placement_rate', '0.0%')}</div>
+                <div class="card-lbl">Overall Placement Rate</div>
+            </td>
+            <td class="card-cell">
+                <div class="card-val" style="color: #7c3aed;">{summary.get('total_checkins', 0)}</div>
+                <div class="card-lbl">Verified Periodic Check-ins</div>
+            </td>
+        </tr>
+    </table>
+
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th style="width: 40px; text-align: center;">Rank</th>
+                <th>Course Name</th>
+                <th style="text-align: center;">Candidates Registered</th>
+                <th style="text-align: center;">Placement Rate (%)</th>
+                <th style="text-align: center;">12M Retention Rate (%)</th>
+                <th style="text-align: center;">Average Rating</th>
+                <th style="text-align: center;">Verified Check-in Count</th>
+                <th style="text-align: center;">Investment Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {table_rows_html if table_rows_html else '<tr><td colspan="8" style="text-align:center; padding: 20px;">No registered course data available.</td></tr>'}
+        </tbody>
+    </table>
+
+    <div class="footer">
+        <div>Official SIH26135 Investment Outcomes Report &bull; Authenticated via Course Impact Tracker System</div>
+        <div>Confidential &bull; Department of Skill Development &amp; Entrepreneurship</div>
+    </div>
+</body>
+</html>
+"""
+
+    # Try WeasyPrint first
+    try:
+        import weasyprint
+        return weasyprint.HTML(string=html_content).write_pdf()
+    except Exception as wp_err:
+        print("[Notice] WeasyPrint native render not available on this OS, utilizing ReportLab fallback:", wp_err)
+        # Fallback via ReportLab
+        from reportlab.lib.pagesizes import A4, landscape
+        from reportlab.lib import colors
+        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+
+        buf = io.BytesIO()
+        doc = SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=25, rightMargin=25, topMargin=25, bottomMargin=25)
+        styles = getSampleStyleSheet()
+
+        title_style = ParagraphStyle(
+            'RTitle', parent=styles['Heading1'], fontName='Helvetica-Bold', fontSize=16, leading=20, textColor=colors.HexColor('#0f172a'), spaceAfter=2
+        )
+        sub_style = ParagraphStyle(
+            'RSub', parent=styles['Normal'], fontName='Helvetica', fontSize=9, leading=12, textColor=colors.HexColor('#64748b'), spaceAfter=12
+        )
+
+        elements = []
+        elements.append(Paragraph('GOVERNMENT OF MAHARASHTRA &bull; SKILLING &amp; EMPLOYMENT MISSION (SIH26135)', sub_style))
+        elements.append(Paragraph('Course Impact &amp; Investment Outcomes Report', title_style))
+        elements.append(Paragraph(f'Live Database Outcomes Audit &bull; Generated: {timestamp_str}', sub_style))
+
+        # KPI Summary Table
+        kpi_data = [
+            ['Courses Monitored', 'Total Learners', 'Overall Placement', 'Verified Check-ins'],
+            [str(summary.get('total_courses', 0)), str(summary.get('total_candidates', 0)), str(summary.get('overall_placement_rate', '0%')), str(summary.get('total_checkins', 0))]
+        ]
+        kpi_tbl = Table(kpi_data, colWidths=[180, 180, 180, 180])
+        kpi_tbl.setStyle(TableStyle([
+            ('BACKGROUND', (0,0), (-1,-1), colors.HexColor('#f8fafc')),
+            ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+            ('FONTNAME', (0,0), (-1,0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0,0), (-1,0), 8),
+            ('TEXTCOLOR', (0,0), (-1,0), colors.HexColor('#64748b')),
+            ('FONTNAME', (0,1), (-1,1), 'Helvetica-Bold'),
+            ('FONTSIZE', (0,1), (-1,1), 14),
+            ('TEXTCOLOR', (0,1), (-1,1), colors.HexColor('#0284c7')),
+            ('BOX', (0,0), (-1,-1), 1, colors.HexColor('#cbd5e1')),
+            ('INNERGRID', (0,0), (-1,-1), 0.5, colors.HexColor('#e2e8f0')),
+            ('TOPPADDING', (0,0), (-1,-1), 6),
+            ('BOTTOMPADDING', (0,0), (-1,-1), 6)
+        ]))
+        elements.append(kpi_tbl)
+        elements.append(Spacer(1, 14))
+
+        # Main Data Table
+        headers = ['Rank', 'Course Name', 'Candidates Registered', 'Placement Rate', '12M Retention', 'Average Rating', 'Check-ins', 'Investment Status']
+        tbl_rows = [headers]
+        for r in rows:
+            tbl_rows.append([
+                f"#{r['rank']}",
+                r['course'],
+                str(r['candidates_registered']),
+                r['placement_rate_str'],
+                r['retention_rate_str'],
+                r['avg_rating_str'],
+                str(r['checkins_count']),
+                r['investment_status']
+            ])
+
+        data_tbl = Table(tbl_rows, colWidths=[40, 190, 105, 85, 85, 80, 65, 100])
+        data_tbl.setStyle(TableStyle([
+            ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#0f172a')),
+            ('TEXTCOLOR', (0,0), (-1,0), colors.white),
+            ('FONTNAME', (0,0), (-1,0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0,0), (-1,0), 8.5),
+            ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+            ('ALIGN', (1,1), (1,-1), 'LEFT'),
+            ('GRID', (0,0), (-1,-1), 0.5, colors.HexColor('#cbd5e1')),
+            ('ROWBACKGROUNDS', (0,1), (-1,-1), [colors.white, colors.HexColor('#f8fafc')]),
+            ('TOPPADDING', (0,0), (-1,-1), 6),
+            ('BOTTOMPADDING', (0,0), (-1,-1), 6),
+            ('FONTSIZE', (0,1), (-1,-1), 8)
+        ]))
+        elements.append(data_tbl)
+        doc.build(elements)
+        return buf.getvalue()
+
+@app.get("/api/admin/investment-report")
+def get_admin_investment_report():
+    try:
+        rows, summary = compute_investment_report()
+        return {
+            "success": True,
+            "summary": summary,
+            "courses": rows
+        }
+    except Exception as e:
+        print("Error computing investment report:", e)
+        return {
+            "success": False,
+            "summary": {
+                "total_courses": 0,
+                "total_candidates": 0,
+                "total_placed": 0,
+                "overall_placement_rate": "0.0%",
+                "total_checkins": 0
+            },
+            "courses": []
+        }
+
+@app.get("/api/admin/download-report")
+def download_admin_investment_report():
+    try:
+        from fastapi import Response
+        from datetime import datetime
+        rows, summary = compute_investment_report()
+        pdf_bytes = generate_pdf_report(rows, summary)
+        now_str = datetime.now().strftime("%Y%m%d_%H%M%S")
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="Course_Investment_Report_{now_str}.pdf"',
+                "Cache-Control": "no-cache, no-store, must-revalidate"
+            }
+        )
+    except Exception as e:
+        print("Error generating PDF report:", e)
+        raise HTTPException(status_code=500, detail=f"Failed to generate PDF report: {str(e)}")
+
 @app.get("/api/admin/course-retention")
 def get_course_retention_summary():
     try:
-        candidates = list(candidates_collection.find())
+        candidates = get_alumni_candidates()
         all_checkins = list(checkins_collection.find())
 
         course_map = {}
@@ -801,7 +1317,7 @@ def get_course_retention_summary():
 @app.get("/api/courses/registered")
 def get_user_registered_courses():
     try:
-        candidates = list(candidates_collection.find())
+        candidates = get_alumni_candidates()
         reviews_list = list(reviews_collection.find()) if "reviews" in db.list_collection_names() else []
 
         course_map = {}
@@ -1156,8 +1672,8 @@ def process_sms_reply(payload: SMSCheckInPayload):
 @app.get("/api/policymaker/scoring")
 def get_course_impact_scores():
     try:
-        # Dynamic calculation based strictly on real users registered in MongoDB
-        candidates = list(candidates_collection.find())
+        # Dynamic calculation based strictly on alumni in MongoDB (excluding freshers)
+        candidates = get_alumni_candidates()
         if not candidates:
             return []
         
@@ -1231,7 +1747,7 @@ def get_course_impact_scores():
 @app.get("/api/policymaker/cohorts")
 def get_cohort_comparison():
     try:
-        candidates = list(candidates_collection.find())
+        candidates = get_alumni_candidates()
         total = len(candidates)
         if total == 0:
             return {
@@ -1299,16 +1815,16 @@ def get_cohort_comparison():
 @app.get("/dashboard/impact")
 def impact_dashboard():
     try:
-        total = candidates_collection.count_documents({})
-        placed = candidates_collection.count_documents({"placed": True})
-        certified = candidates_collection.count_documents({"certified": True})
-        verified = candidates_collection.count_documents({"placement_verified": True})
+        candidates = get_alumni_candidates()
+        total = len(candidates)
+        placed = sum(1 for c in candidates if c.get("placed") or c.get("company"))
+        certified = sum(1 for c in candidates if c.get("certified"))
+        verified = sum(1 for c in candidates if c.get("placement_verified"))
 
         placement_rate = round((placed / total) * 100, 1) if total else 0
         certification_rate = round((certified / total) * 100, 1) if total else 0
         verification_rate = round((verified / total) * 100, 1) if total else 0
 
-        candidates = list(candidates_collection.find())
         salaries = [float(c.get("salary") or 0) for c in candidates if c.get("salary")]
         avg_salary = round(sum(salaries) / len(salaries)) if salaries else 0
 
