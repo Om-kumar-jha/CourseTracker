@@ -700,29 +700,49 @@
                     >
                 </div>
 
-                <!-- USER CATEGORY SELECTION: FRESHER vs ALUMNI -->
+                <!-- USER CATEGORY SELECTION: 4 HACKATHON ROLES -->
                 <div style="margin-bottom: 22px; text-align: left;">
                     <label style="display: block; font-size: 12.5px; font-weight: 600; color: rgba(255,255,255,0.75); margin-bottom: 10px; letter-spacing: 0.3px;">
-                        Select Your Category:
+                        Select Your Portal Role:
                     </label>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                        <label id="catFresherCard" onclick="handleCategorySelect('fresher')" style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: rgba(37, 99, 235, 0.18); border: 1.5px solid #3b82f6; border-radius: 12px; cursor: pointer; transition: all 0.2s ease;">
-                            <input type="radio" name="userCategory" value="fresher" checked style="accent-color: #3b82f6; width: 16px; height: 16px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <label id="catFresherCard" onclick="handleCategorySelect('fresher')" style="display: flex; align-items: center; gap: 9px; padding: 10px 12px; background: rgba(37, 99, 235, 0.18); border: 1.5px solid #3b82f6; border-radius: 10px; cursor: pointer; transition: all 0.2s ease;">
+                            <input type="radio" name="userCategory" value="fresher" checked style="accent-color: #3b82f6; width: 15px; height: 15px;">
                             <div>
-                                <div style="font-weight: 700; font-size: 13.5px; color: #ffffff; display: flex; align-items: center; gap: 5px;">
+                                <div style="font-weight: 700; font-size: 13px; color: #ffffff; display: flex; align-items: center; gap: 4px;">
                                     <span>🎓</span> Fresher
                                 </div>
-                                <div style="font-size: 10.5px; color: #93c5fd; margin-top: 2px;">Student / Job Seeker</div>
+                                <div style="font-size: 10px; color: #93c5fd; margin-top: 1px;">Student / Job Seeker</div>
                             </div>
                         </label>
 
-                        <label id="catAlumniCard" onclick="handleCategorySelect('alumni')" style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: rgba(255, 255, 255, 0.03); border: 1.5px solid rgba(255, 255, 255, 0.15); border-radius: 12px; cursor: pointer; transition: all 0.2s ease;">
-                            <input type="radio" name="userCategory" value="alumni" style="accent-color: #3b82f6; width: 16px; height: 16px;">
+                        <label id="catAlumniCard" onclick="handleCategorySelect('alumni')" style="display: flex; align-items: center; gap: 9px; padding: 10px 12px; background: rgba(255, 255, 255, 0.03); border: 1.5px solid rgba(255, 255, 255, 0.15); border-radius: 10px; cursor: pointer; transition: all 0.2s ease;">
+                            <input type="radio" name="userCategory" value="alumni" style="accent-color: #3b82f6; width: 15px; height: 15px;">
                             <div>
-                                <div style="font-weight: 700; font-size: 13.5px; color: #e2e8f0; display: flex; align-items: center; gap: 5px;">
+                                <div style="font-weight: 700; font-size: 13px; color: #e2e8f0; display: flex; align-items: center; gap: 4px;">
                                     <span>🏛️</span> Alumni
                                 </div>
-                                <div style="font-size: 10.5px; color: #94a3b8; margin-top: 2px;">Graduated Student</div>
+                                <div style="font-size: 10px; color: #94a3b8; margin-top: 1px;">Graduated Student</div>
+                            </div>
+                        </label>
+
+                        <label id="catOfficialCard" onclick="handleCategorySelect('official')" style="display: flex; align-items: center; gap: 9px; padding: 10px 12px; background: rgba(255, 255, 255, 0.03); border: 1.5px solid rgba(255, 255, 255, 0.15); border-radius: 10px; cursor: pointer; transition: all 0.2s ease;">
+                            <input type="radio" name="userCategory" value="official" style="accent-color: #3b82f6; width: 15px; height: 15px;">
+                            <div>
+                                <div style="font-weight: 700; font-size: 13px; color: #e2e8f0; display: flex; align-items: center; gap: 4px;">
+                                    <span>📋</span> Official / Centre
+                                </div>
+                                <div style="font-size: 10px; color: #94a3b8; margin-top: 1px;">Govt / Centre Staff</div>
+                            </div>
+                        </label>
+
+                        <label id="catEmployerCard" onclick="handleCategorySelect('employer')" style="display: flex; align-items: center; gap: 9px; padding: 10px 12px; background: rgba(255, 255, 255, 0.03); border: 1.5px solid rgba(255, 255, 255, 0.15); border-radius: 10px; cursor: pointer; transition: all 0.2s ease;">
+                            <input type="radio" name="userCategory" value="employer" style="accent-color: #3b82f6; width: 15px; height: 15px;">
+                            <div>
+                                <div style="font-weight: 700; font-size: 13px; color: #e2e8f0; display: flex; align-items: center; gap: 4px;">
+                                    <span>💼</span> Employer
+                                </div>
+                                <div style="font-size: 10px; color: #94a3b8; margin-top: 1px;">Corporate Partner</div>
                             </div>
                         </label>
                     </div>
@@ -862,29 +882,49 @@
                     >
                 </div>
 
-                <!-- SIGNUP CATEGORY SELECTION: FRESHER vs ALUMNI -->
+                <!-- SIGNUP CATEGORY SELECTION: 4 ROLES -->
                 <div style="margin-bottom: 22px; text-align: left;">
                     <label style="display: block; font-size: 12.5px; font-weight: 600; color: rgba(255,255,255,0.75); margin-bottom: 10px; letter-spacing: 0.3px;">
-                        Register As:
+                        Register Role As:
                     </label>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                        <label id="signupFresherCard" onclick="handleSignupCategorySelect('fresher')" style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: rgba(37, 99, 235, 0.18); border: 1.5px solid #3b82f6; border-radius: 12px; cursor: pointer; transition: all 0.2s ease;">
-                            <input type="radio" name="signupCategory" value="fresher" checked style="accent-color: #3b82f6; width: 16px; height: 16px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <label id="signupFresherCard" onclick="handleSignupCategorySelect('fresher')" style="display: flex; align-items: center; gap: 9px; padding: 10px 12px; background: rgba(37, 99, 235, 0.18); border: 1.5px solid #3b82f6; border-radius: 10px; cursor: pointer; transition: all 0.2s ease;">
+                            <input type="radio" name="signupCategory" value="fresher" checked style="accent-color: #3b82f6; width: 15px; height: 15px;">
                             <div>
-                                <div style="font-weight: 700; font-size: 13.5px; color: #ffffff; display: flex; align-items: center; gap: 5px;">
+                                <div style="font-weight: 700; font-size: 13px; color: #ffffff; display: flex; align-items: center; gap: 4px;">
                                     <span>🎓</span> Fresher
                                 </div>
-                                <div style="font-size: 10.5px; color: #93c5fd; margin-top: 2px;">Student / Learner</div>
+                                <div style="font-size: 10px; color: #93c5fd; margin-top: 1px;">Student / Learner</div>
                             </div>
                         </label>
 
-                        <label id="signupAlumniCard" onclick="handleSignupCategorySelect('alumni')" style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: rgba(255, 255, 255, 0.03); border: 1.5px solid rgba(255, 255, 255, 0.15); border-radius: 12px; cursor: pointer; transition: all 0.2s ease;">
-                            <input type="radio" name="signupCategory" value="alumni" style="accent-color: #3b82f6; width: 16px; height: 16px;">
+                        <label id="signupAlumniCard" onclick="handleSignupCategorySelect('alumni')" style="display: flex; align-items: center; gap: 9px; padding: 10px 12px; background: rgba(255, 255, 255, 0.03); border: 1.5px solid rgba(255, 255, 255, 0.15); border-radius: 10px; cursor: pointer; transition: all 0.2s ease;">
+                            <input type="radio" name="signupCategory" value="alumni" style="accent-color: #3b82f6; width: 15px; height: 15px;">
                             <div>
-                                <div style="font-weight: 700; font-size: 13.5px; color: #e2e8f0; display: flex; align-items: center; gap: 5px;">
+                                <div style="font-weight: 700; font-size: 13px; color: #e2e8f0; display: flex; align-items: center; gap: 4px;">
                                     <span>🏛️</span> Alumni
                                 </div>
-                                <div style="font-size: 10.5px; color: #94a3b8; margin-top: 2px;">Graduated Student</div>
+                                <div style="font-size: 10px; color: #94a3b8; margin-top: 1px;">Graduated Student</div>
+                            </div>
+                        </label>
+
+                        <label id="signupOfficialCard" onclick="handleSignupCategorySelect('official')" style="display: flex; align-items: center; gap: 9px; padding: 10px 12px; background: rgba(255, 255, 255, 0.03); border: 1.5px solid rgba(255, 255, 255, 0.15); border-radius: 10px; cursor: pointer; transition: all 0.2s ease;">
+                            <input type="radio" name="signupCategory" value="official" style="accent-color: #3b82f6; width: 15px; height: 15px;">
+                            <div>
+                                <div style="font-weight: 700; font-size: 13px; color: #e2e8f0; display: flex; align-items: center; gap: 4px;">
+                                    <span>📋</span> Official / Centre
+                                </div>
+                                <div style="font-size: 10px; color: #94a3b8; margin-top: 1px;">Govt / Centre Staff</div>
+                            </div>
+                        </label>
+
+                        <label id="signupEmployerCard" onclick="handleSignupCategorySelect('employer')" style="display: flex; align-items: center; gap: 9px; padding: 10px 12px; background: rgba(255, 255, 255, 0.03); border: 1.5px solid rgba(255, 255, 255, 0.15); border-radius: 10px; cursor: pointer; transition: all 0.2s ease;">
+                            <input type="radio" name="signupCategory" value="employer" style="accent-color: #3b82f6; width: 15px; height: 15px;">
+                            <div>
+                                <div style="font-weight: 700; font-size: 13px; color: #e2e8f0; display: flex; align-items: center; gap: 4px;">
+                                    <span>💼</span> Employer
+                                </div>
+                                <div style="font-size: 10px; color: #94a3b8; margin-top: 1px;">Corporate Partner</div>
                             </div>
                         </label>
                     </div>
@@ -951,31 +991,24 @@
         }
 
         function handleSignupCategorySelect(cat) {
-            const fresherCard = document.getElementById("signupFresherCard");
-            const alumniCard = document.getElementById("signupAlumniCard");
+            const roles = ['fresher', 'alumni', 'official', 'employer'];
             const radios = document.getElementsByName("signupCategory");
-
-            if (cat === "fresher") {
-                if (radios[0]) radios[0].checked = true;
-                if (fresherCard) {
-                    fresherCard.style.background = "rgba(37, 99, 235, 0.18)";
-                    fresherCard.style.borderColor = "#3b82f6";
+            roles.forEach((r, idx) => {
+                const card = document.getElementById("signup" + r.charAt(0).toUpperCase() + r.slice(1) + "Card");
+                const radio = radios[idx];
+                if (r === cat) {
+                    if (radio) radio.checked = true;
+                    if (card) {
+                        card.style.background = "rgba(37, 99, 235, 0.18)";
+                        card.style.borderColor = "#3b82f6";
+                    }
+                } else {
+                    if (card) {
+                        card.style.background = "rgba(255, 255, 255, 0.03)";
+                        card.style.borderColor = "rgba(255, 255, 255, 0.15)";
+                    }
                 }
-                if (alumniCard) {
-                    alumniCard.style.background = "rgba(255, 255, 255, 0.03)";
-                    alumniCard.style.borderColor = "rgba(255, 255, 255, 0.15)";
-                }
-            } else {
-                if (radios[1]) radios[1].checked = true;
-                if (alumniCard) {
-                    alumniCard.style.background = "rgba(37, 99, 235, 0.18)";
-                    alumniCard.style.borderColor = "#3b82f6";
-                }
-                if (fresherCard) {
-                    fresherCard.style.background = "rgba(255, 255, 255, 0.03)";
-                    fresherCard.style.borderColor = "rgba(255, 255, 255, 0.15)";
-                }
-            }
+            });
         }
 
         /* =========================
@@ -1117,8 +1150,12 @@
 
                     alert("🎉 Account created successfully! Welcome to Course Impact Tracker, " + name + "!");
 
-                    // 3. Redirect based on category
-                    if (selectedCategory === "alumni") {
+                    // 3. Redirect based on category / role
+                    if (selectedCategory === "official") {
+                        window.location.href = "admin.html";
+                    } else if (selectedCategory === "employer") {
+                        window.location.href = "employer.html";
+                    } else if (selectedCategory === "alumni") {
                         window.location.href = "alumni_details.html";
                     } else {
                         window.location.href = "profile.html";
@@ -1132,31 +1169,24 @@
            LOGIN & CREDENTIAL VERIFICATION
         ========================= */
         function handleCategorySelect(cat) {
-            const fresherCard = document.getElementById("catFresherCard");
-            const alumniCard = document.getElementById("catAlumniCard");
+            const roles = ['fresher', 'alumni', 'official', 'employer'];
             const radios = document.getElementsByName("userCategory");
-
-            if (cat === "fresher") {
-                if (radios[0]) radios[0].checked = true;
-                if (fresherCard) {
-                    fresherCard.style.background = "rgba(37, 99, 235, 0.18)";
-                    fresherCard.style.borderColor = "#3b82f6";
+            roles.forEach((r, idx) => {
+                const card = document.getElementById("cat" + r.charAt(0).toUpperCase() + r.slice(1) + "Card");
+                const radio = radios[idx];
+                if (r === cat) {
+                    if (radio) radio.checked = true;
+                    if (card) {
+                        card.style.background = "rgba(37, 99, 235, 0.18)";
+                        card.style.borderColor = "#3b82f6";
+                    }
+                } else {
+                    if (card) {
+                        card.style.background = "rgba(255, 255, 255, 0.03)";
+                        card.style.borderColor = "rgba(255, 255, 255, 0.15)";
+                    }
                 }
-                if (alumniCard) {
-                    alumniCard.style.background = "rgba(255, 255, 255, 0.03)";
-                    alumniCard.style.borderColor = "rgba(255, 255, 255, 0.15)";
-                }
-            } else {
-                if (radios[1]) radios[1].checked = true;
-                if (alumniCard) {
-                    alumniCard.style.background = "rgba(37, 99, 235, 0.18)";
-                    alumniCard.style.borderColor = "#3b82f6";
-                }
-                if (fresherCard) {
-                    fresherCard.style.background = "rgba(255, 255, 255, 0.03)";
-                    fresherCard.style.borderColor = "rgba(255, 255, 255, 0.15)";
-                }
-            }
+            });
         }
 
         document
@@ -1252,8 +1282,12 @@
                 }
                 localStorage.setItem("candidateId", finalCandId);
 
-                // Redirect user based on matched category
-                if (finalCategory === "alumni") {
+                // Redirect user based on matched category / role
+                if (finalCategory === "official") {
+                    window.location.href = "admin.html";
+                } else if (finalCategory === "employer") {
+                    window.location.href = "employer.html";
+                } else if (finalCategory === "alumni") {
                     window.location.href = "alumni_details.html";
                 } else {
                     window.location.href = "profile.html";

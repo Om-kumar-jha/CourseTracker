@@ -43,6 +43,18 @@
         .tier-a { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid #10b981; }
         .tier-b { background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid #3b82f6; }
     </style>
+<script>
+    (function() {
+        const loggedIn = localStorage.getItem('userLoggedIn') === 'true';
+        const role = localStorage.getItem('userCategory') || localStorage.getItem('userRole');
+        const adminToken = localStorage.getItem('adminToken');
+        // Only allow logged in officials, training centre staff, or admin session
+        if (!loggedIn || (role !== 'official' && role !== 'training_centre' && !adminToken)) {
+            alert('🔒 Access Restricted: The Skilling & Course Impact Analysis dashboard is reserved for Government Officials and Training Centre Staff.\n\nPlease log in with an Official or Training Centre account.');
+            window.location.replace('index1.html?redirect=admin.html&role=official');
+        }
+    })();
+    </script>
 </head>
 <body>
 <!-- GLOBAL NAVIGATION BAR WITH CHATGPT-STYLE MENU & PROFILE ICON -->
@@ -318,124 +330,85 @@ document.addEventListener('keydown', function(e) {
 let analysisChartInstance = null;
 
 async function loadAnalysisData() {
+    // 1. Load Real KPI Dashboard Metrics
     try {
-        // 1. Load Real KPI Dashboard Metrics
         const impactResp = await fetch("/dashboard/impact");
         const impactData = await impactResp.json();
-
         document.getElementById("total").innerText = impactData.total_candidates || "0";
         document.getElementById("placement").innerText = (impactData.placement_rate || 0) + "%";
         document.getElementById("certification").innerText = (impactData.certification_rate || 0) + "%";
         document.getElementById("avgSalary").innerText = impactData.avg_salary ? ("INR " + impactData.avg_salary.toLocaleString() + "/mo") : "Awaiting Data";
+    } catch (kpiErr) {
+        console.warn("KPI metrics fetch notice:", kpiErr);
+    }
 
-        // 2. Load Real Cohorts Data
-        try {
-            const cohortResp = await fetch("/api/policymaker/cohorts");
-            const cohortData = await cohortResp.json();
-
-            if (cohortData.has_data) {
-                const tc = cohortData.trained_cohort;
-                const cg = cohortData.control_group;
-                const ni = cohortData.net_impact;
-
-                document.getElementById('trainedEmpRate').textContent = tc.employment_rate + '%';
-                document.getElementById('trainedMedianSalary').textContent = 'INR ' + tc.median_salary.toLocaleString() + '/mo';
-                document.getElementById('trainedRetention').textContent = tc.retention_12m + '%';
-
-                document.getElementById('untrainedEmpRate').textContent = cg.employment_rate + '%';
-                document.getElementById('untrainedMedianSalary').textContent = 'INR ' + cg.median_salary.toLocaleString() + '/mo';
-                document.getElementById('untrainedRetention').textContent = cg.retention_12m + '%';
-
-                document.getElementById('netLiftPct').textContent = ni.employment_lift_pct;
-                document.getElementById('wageLiftInr').textContent = ni.wage_lift_inr;
-                document.getElementById('roiMultiple').textContent = ni.roi_multiple;
-
-                renderAnalysisChart(tc.employment_rate, tc.retention_12m, tc.career_growth_rate, cg.employment_rate, cg.retention_12m, cg.career_growth_rate);
+    // 2. Load Real Course Retention Outcomes Table
+    try {
+        const retResp = await fetch("/api/admin/course-retention");
+        const retData = await retResp.json();
+        const tbody = document.getElementById('retentionBody');
+        if (tbody) {
+            tbody.innerHTML = '';
+            if (!retData || retData.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 25px; color: #94a3b8;">No course check-in data yet. Submissions will populate here dynamically.</td></tr>';
             } else {
-                document.getElementById('trainedEmpRate').textContent = '0.0%';
-                document.getElementById('trainedMedianSalary').textContent = 'Awaiting Users';
-                document.getElementById('trainedRetention').textContent = '0%';
-                document.getElementById('netLiftPct').textContent = '0.0%';
-                document.getElementById('wageLiftInr').textContent = 'Awaiting Data';
-                document.getElementById('roiMultiple').textContent = 'Awaiting Users';
-
-                renderAnalysisChart(0, 0, 0, 46.2, 39.5, 6.8);
+                retData.forEach(row => {
+                    const tr = document.createElement('tr');
+                    const isVerified = row.status_badge === 'Verified Outcomes';
+                    tr.innerHTML = `
+                        <td style="font-weight: 700; color: #ffffff;">${row.course}</td>
+                        <td>${row.total_learners}</td>
+                        <td style="color: #34d399; font-weight: 600;">${row.placement_rate}</td>
+                        <td><strong style="color: ${row.retention_rate !== 'Insufficient data' ? '#60a5fa' : '#94a3b8'};">${row.retention_rate}</strong></td>
+                        <td style="color: #fbbf24; font-weight: 600;">${row.avg_rating}</td>
+                        <td>${row.checkins_count}</td>
+                        <td><span class="tier-pill ${isVerified ? 'tier-a' : 'tier-b'}">${row.status_badge}</span></td>
+                    `;
+                    tbody.appendChild(tr);
+                });
             }
-
-        // Load Real Course Retention Outcomes
-        try {
-            const retResp = await fetch("/api/admin/course-retention");
-            const retData = await retResp.json();
-            const tbody = document.getElementById('retentionBody');
-            if (tbody) {
-                tbody.innerHTML = '';
-                if (!retData || retData.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 25px; color: #94a3b8;">No course check-in data yet. Submissions will populate here dynamically.</td></tr>';
-                } else {
-                    retData.forEach(row => {
-                        const tr = document.createElement('tr');
-                        const isVerified = row.status_badge === 'Verified Outcomes';
-                        tr.innerHTML = `
-                            <td style="font-weight: 700; color: #ffffff;">${row.course}</td>
-                            <td>${row.total_learners}</td>
-                            <td style="color: #34d399; font-weight: 600;">${row.placement_rate}</td>
-                            <td><strong style="color: ${row.retention_rate !== 'Insufficient data' ? '#60a5fa' : '#94a3b8'};">${row.retention_rate}</strong></td>
-                            <td style="color: #fbbf24; font-weight: 600;">${row.avg_rating}</td>
-                            <td>${row.checkins_count}</td>
-                            <td><span class="tier-pill ${isVerified ? 'tier-a' : 'tier-b'}">${row.status_badge}</span></td>
-                        `;
-                        tbody.appendChild(tr);
-                    });
-                }
-            }
-        } catch(rErr) {
-            console.warn("Retention fetch notice:", rErr);
         }
+    } catch(rErr) {
+        console.warn("Retention fetch notice:", rErr);
+    }
 
-        } catch(cErr) {
-            console.warn("Cohort notice in analysis:", cErr);
+    // 3. Load Real Cohorts Data & Chart
+    try {
+        const cohortResp = await fetch("/api/policymaker/cohorts");
+        const cohortData = await cohortResp.json();
+
+        if (cohortData.has_data) {
+            const tc = cohortData.trained_cohort;
+            const cg = cohortData.control_group;
+            const ni = cohortData.net_impact;
+
+            document.getElementById('trainedEmpRate').textContent = tc.employment_rate + '%';
+            document.getElementById('trainedMedianSalary').textContent = 'INR ' + tc.median_salary.toLocaleString() + '/mo';
+            document.getElementById('trainedRetention').textContent = tc.retention_12m + '%';
+
+            document.getElementById('untrainedEmpRate').textContent = cg.employment_rate + '%';
+            document.getElementById('untrainedMedianSalary').textContent = 'INR ' + cg.median_salary.toLocaleString() + '/mo';
+            document.getElementById('untrainedRetention').textContent = cg.retention_12m + '%';
+
+            document.getElementById('netLiftPct').textContent = ni.employment_lift_pct;
+            document.getElementById('wageLiftInr').textContent = ni.wage_lift_inr;
+            document.getElementById('roiMultiple').textContent = ni.roi_multiple;
+
+            renderAnalysisChart(tc.employment_rate, tc.retention_12m, tc.career_growth_rate, cg.employment_rate, cg.retention_12m, cg.career_growth_rate);
+        } else {
+            document.getElementById('trainedEmpRate').textContent = '0.0%';
+            document.getElementById('trainedMedianSalary').textContent = 'Awaiting Users';
+            document.getElementById('trainedRetention').textContent = '0%';
+            document.getElementById('netLiftPct').textContent = '0.0%';
+            document.getElementById('wageLiftInr').textContent = 'Awaiting Data';
+            document.getElementById('roiMultiple').textContent = 'Awaiting Users';
+
             renderAnalysisChart(0, 0, 0, 46.2, 39.5, 6.8);
         }
-
-    } catch (err) {
-        console.error("Failed to load analysis data:", err);
+    } catch(cErr) {
+        console.warn("Cohort notice in analysis:", cErr);
+        renderAnalysisChart(0, 0, 0, 46.2, 39.5, 6.8);
     }
-}
-
-function renderAnalysisChart(tEmp, tRet, tGrow, cEmp, cRet, cGrow) {
-    const canvas = document.getElementById('analysisChart');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (analysisChartInstance) {
-        analysisChartInstance.destroy();
-    }
-    analysisChartInstance = new Chart(ctx, {
-        type: 'bar',
-        data: {
-            labels: ['Employment Rate (%)', '12M Retention Rate (%)', 'Career Growth Rate (%)'],
-            datasets: [
-                {
-                    label: 'Trained Candidates (Real Users)',
-                    data: [tEmp, tRet, tGrow],
-                    backgroundColor: '#10b981'
-                },
-                {
-                    label: 'Untrained Baseline Reference Group',
-                    data: [cEmp, cRet, cGrow],
-                    backgroundColor: '#475569'
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: true,
-            plugins: { legend: { labels: { color: '#cbd5e1' } } },
-            scales: {
-                x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' } },
-                y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' }, beginAtZero: true, max: 100 }
-            }
-        }
-    });
 }
 
 loadAnalysisData();

@@ -2,6 +2,7 @@ import hashlib
 import json
 import random
 import os
+import re
 import time
 from datetime import datetime
 from typing import List, Optional
@@ -105,6 +106,13 @@ class EmployerVerification(BaseModel):
     company: str
     job_role: str
     salary: float
+    start_date: Optional[str] = None
+    employment_type: Optional[str] = "Full-time"
+
+class SMSSendPromptPayload(BaseModel):
+    candidate_id: str
+    period: Optional[str] = "6_months"
+    channel: Optional[str] = "WhatsApp" 
 
 class CareerProgressionUpdate(BaseModel):
     candidate_id: Optional[str] = ""
@@ -182,9 +190,10 @@ class Donation(BaseModel):
     student_id: Optional[str] = "GENERAL_FUND"
 
 class SMSCheckInPayload(BaseModel):
-    phone: str
+    phone: Optional[str] = "+91 98765 43210"
     message: str
     candidate_id: Optional[str] = None
+    period: Optional[str] = "6_months"
 
 # =========================================================
 # HELPER
@@ -445,14 +454,26 @@ def get_candidates():
 @app.get("/candidates/{candidate_id}")
 def get_candidate_details(candidate_id: str):
     try:
-        candidate = candidates_collection.find_one({"_id": ObjectId(candidate_id)})
-        if not candidate:
+        cand = None
+        cid_str = candidate_id.strip()
+        if ObjectId.is_valid(cid_str):
+            cand = candidates_collection.find_one({"_id": ObjectId(cid_str)})
+        if not cand:
+            cand = candidates_collection.find_one({"candidate_id": cid_str})
+        if not cand:
+            cand = candidates_collection.find_one({"email": cid_str.lower()})
+        if not cand:
             raise HTTPException(status_code=404, detail="Candidate not found")
         
-        # Gather all check-ins for this candidate
-        user_checkins = list(checkins_collection.find({"candidate_id": candidate_id}))
+        target_id_str = str(cand["_id"])
+        user_checkins = list(checkins_collection.find({
+            "$or": [
+                {"candidate_id": target_id_str},
+                {"candidate_id": cid_str}
+            ]
+        }))
         
-        data = serialize(candidate)
+        data = serialize(cand)
         data["checkins"] = [serialize(c) for c in user_checkins]
         return data
     except Exception as e:
@@ -583,24 +604,54 @@ def get_checkins(candidate_id: str):
 @app.post("/employer/verify-placement")
 def verify_placement(data: EmployerVerification):
     try:
-        result = candidates_collection.update_one(
-            {"_id": ObjectId(data.candidate_id)},
-            {
-                "$set": {
-                    "placed": True,
-                    "placement_verified": True,
-                    "company": data.company,
-                    "job_role": data.job_role,
-                    "salary": data.salary,
-                    "verified_at": datetime.utcnow()
-                }
-            }
-        )
-        if result.matched_count == 0:
-            return {"message": "Candidate not found or invalid ID"}
-        return {"message": "Placement verified by employer successfully"}
+        cid_str = (data.candidate_id or "").strip()
+        cand = None
+        if ObjectId.is_valid(cid_str):
+            cand = candidates_collection.find_one({"_id": ObjectId(cid_str)})
+        if not cand:
+            cand = candidates_collection.find_one({
+                "$or": [
+                    {"candidate_id": cid_str},
+                    {"email": cid_str.lower()},
+                    {"name": {"$regex": f"^{re.escape(cid_str)}$", "$options": "i"}}
+                ]
+            })
+        if not cand:
+            return {"status": "error", "message": f"Candidate '{cid_str}' not found in registry."}
+
+        target_id = cand["_id"]
+        start_dt = (data.start_date or "").strip()
+        if not start_dt:
+            start_dt = datetime.utcnow().strftime("%Y-%m-%d")
+
+        sal = float(data.salary) if data.salary else 28000.0
+
+        update_fields = {
+            "placed": True,
+            "placement_verified": True,
+            "employer_confirmed": True,
+            "company": data.company.strip(),
+            "job_role": data.job_role.strip(),
+            "salary": sal,
+            "monthly_salary": sal,
+            "start_date": start_dt,
+            "employment_type": data.employment_type or "Full-time",
+            "verified_at": datetime.utcnow()
+        }
+
+        candidates_collection.update_one({"_id": target_id}, {"$set": update_fields})
+        
+        return {
+            "status": "success",
+            "message": f"Placement verified! {cand.get('name', 'Candidate')} is now Employer Confirmed at {data.company}.",
+            "candidate_id": str(target_id),
+            "candidate_name": cand.get("name", "Candidate"),
+            "company": data.company.strip(),
+            "job_role": data.job_role.strip(),
+            "start_date": start_dt
+        }
     except Exception as e:
-        return {"message": f"Verification error: {str(e)}"}
+        return {"status": "error", "message": f"Verification error: {str(e)}"}
 
 # =========================================================
 # 4. ALUMNI & MENTORSHIP
@@ -1607,61 +1658,168 @@ def create_donation(donation: Donation):
 # =========================================================
 # 7. RURAL SMS / WHATSAPP CHECK-IN SIMULATOR
 # =========================================================
+@app.post("/api/sms/send-prompt")
+def send_sms_prompt(payload: SMSSendPromptPayload):
+    try:
+        cid_str = (payload.candidate_id or "").strip()
+        cand = None
+        if ObjectId.is_valid(cid_str):
+            cand = candidates_collection.find_one({"_id": ObjectId(cid_str)})
+        if not cand:
+            cand = candidates_collection.find_one({"candidate_id": cid_str})
+        if not cand:
+            cand = candidates_collection.find_one() # demo fallback
+        
+        if not cand:
+            return {"status": "error", "message": "No candidate found in database."}
+        
+        target_id = cand["_id"]
+        period = payload.period or "6_months"
+        period_label = period.replace("_", " ").title()
+        channel = payload.channel or "WhatsApp"
+        
+        status_info = {
+            "period": period,
+            "channel": channel,
+            "status": "sent",
+            "summary": f"Reminder sent via {channel} — awaiting reply ({period_label})",
+            "sent_at": datetime.utcnow().isoformat()
+        }
+        
+        candidates_collection.update_one(
+            {"_id": target_id},
+            {"$set": {"sms_checkin_status": status_info}}
+        )
+        
+        cand_name = cand.get("name", "Learner")
+        cand_phone = cand.get("phone") or "+91 98765 43210"
+        return {
+            "status": "success",
+            "message": f"Check-in prompt dispatched to {cand_name} ({cand_phone}) via {channel} Business API (Sandbox mode).",
+            "candidate_id": str(target_id),
+            "period": period,
+            "delivery_status": f"Reminder sent via {channel} — awaiting reply"
+        }
+    except Exception as e:
+        return {"status": "error", "message": f"Prompt dispatch error: {str(e)}"}
+
 @app.post("/api/sms/reply")
 def process_sms_reply(payload: SMSCheckInPayload):
     try:
         msg = payload.message.lower().strip()
         candidate = None
-        if payload.candidate_id:
-            candidate = candidates_collection.find_one({"_id": ObjectId(payload.candidate_id)})
+        if payload.candidate_id and payload.candidate_id.strip():
+            cid_str = payload.candidate_id.strip()
+            if ObjectId.is_valid(cid_str):
+                candidate = candidates_collection.find_one({"_id": ObjectId(cid_str)})
+            if not candidate:
+                candidate = candidates_collection.find_one({"candidate_id": cid_str})
+        
         if not candidate:
             candidate = candidates_collection.find_one() # demo fallback
 
         if not candidate:
-            return {"reply": "No candidate found in database."}
+            return {"success": False, "bot_reply": "No candidate found in database."}
 
         cand_id_str = str(candidate["_id"])
         cand_name = candidate.get("name", "Learner")
+        period = getattr(payload, "period", None) or "6_months"
 
-        # Parse reply logic
+        # Natural language parsing
         employed = True
-        salary = 18000
-        if "not employed" in msg or "no" in msg or msg == "2":
+        salary = candidate.get("salary") or 28000.0
+        company = candidate.get("company") or "SMS Verified Workplace"
+        
+        # Check negative signals
+        if any(neg in msg for neg in ["not employed", "no", "unemployed", "jobless", "seeking", "left"]):
             employed = False
-            salary = 0
+            salary = 0.0
+            company = "Seeking Job"
+        elif "2" in msg and ("1" not in msg or msg.strip() == "2"):
+            employed = False
+            salary = 0.0
+            company = "Seeking Job"
 
-        # Create 6-month checkin
+        # Check promotion signal
+        promoted = False
+        cur_promos = candidate.get("promotions_count", 0)
+        if any(w in msg for w in ["promote", "promoted", "increment", "senior", "hike", "raise"]):
+            promoted = True
+            cur_promos += 1
+
+        # Check salary numbers in text
+        sal_match = re.search(r'(?:salary|inr|rs\.?|wage)?\s*[:=]?\s*([0-9]{4,6})', msg)
+        if sal_match and employed:
+            try:
+                salary = float(sal_match.group(1))
+            except Exception:
+                pass
+
+        # Check tenure
+        cur_days = candidate.get("days_served", 180)
+        if "month" in period:
+            try:
+                p_num = int(period.split("_")[0])
+                cur_days = max(cur_days, p_num * 30)
+            except Exception:
+                pass
+
         checkin_data = {
             "candidate_id": cand_id_str,
-            "period": "6_months",
+            "period": period,
             "employed": employed,
-            "company": "SMS Verified Workplace" if employed else "Seeking Job",
-            "job_role": candidate.get("course", "Technician"),
+            "company": company if employed else "Seeking Job",
+            "job_role": candidate.get("job_role") or candidate.get("course") or "Technician",
             "salary": salary,
             "skills_used": True if employed else False,
-            "promotion": False,
+            "promotion": promoted,
+            "promotions_count": cur_promos,
+            "days_served": cur_days,
+            "same_role": not promoted,
             "training_needed": "Advanced training requested via SMS" if not employed else "None",
-            "via_channel": "SMS / WhatsApp Automated Bot",
+            "via_channel": "WhatsApp Business API (Sandbox)",
             "created_at": datetime.utcnow()
         }
         checkins_collection.insert_one(checkin_data)
 
-        # Update candidate placement
+        # Update candidate
+        cand_update = {
+            "placed": employed,
+            "retention_verified": True,
+            "promotions_count": cur_promos,
+            "days_served": cur_days,
+            "sms_checkin_status": {
+                "period": period,
+                "status": "replied",
+                "employed": employed,
+                "promoted": promoted,
+                "summary": f"Check-in received via WhatsApp ({'Employed • INR ' + str(int(salary)) + '/mo' if employed else 'Seeking Placement Support'})",
+                "received_at": datetime.utcnow().isoformat()
+            }
+        }
+        if employed:
+            cand_update["company"] = company
+            cand_update["salary"] = salary
+            cand_update["monthly_salary"] = salary
+
         candidates_collection.update_one(
             {"_id": ObjectId(cand_id_str)},
-            {"$set": {"placed": employed, "retention_verified": True}}
+            {"$set": cand_update}
         )
 
+        status_txt = "Employed" if employed else "Seeking Placement Support"
+        promo_txt = " (Promotion recorded! 🎉)" if promoted else ""
         bot_reply = (
             f"Namaste {cand_name}! Your response has been logged into the Ministry Skilling Registry. "
-            f"Status: {'Employed' if employed else 'Seeking Placement Support'}. "
+            f"Status: {status_txt}{promo_txt}. "
             f"Thank you for helping us measure the true skilling impact!"
         )
         return {
             "success": True,
             "bot_reply": bot_reply,
             "candidate_id": cand_id_str,
-            "period": "6_months"
+            "period": period,
+            "delivery_status": f"Check-in received via WhatsApp ({status_txt})"
         }
     except Exception as e:
         return {"success": False, "bot_reply": f"Error: {str(e)}"}
