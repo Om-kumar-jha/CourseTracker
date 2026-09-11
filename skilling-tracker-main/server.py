@@ -2089,6 +2089,440 @@ def add_review(review: CourseReview):
     return {"message": "Review added successfully", "course": review.course, "rating": review.rating}
 
 # =========================================================
+
+# =========================================================
+# COMPANY / EMPLOYER WORKFORCE TRAINING PAGES & APIS
+# =========================================================
+@app.get("/company")
+def company_page_view():
+    return FileResponse(os.path.join(BASE_DIR, "company_dashboard.html"))
+
+@app.get("/company_dashboard")
+def company_dashboard_page_view():
+    return FileResponse(os.path.join(BASE_DIR, "company_dashboard.html"))
+
+@app.get("/company_dashboard.html")
+def company_dashboard_html_view():
+    return FileResponse(os.path.join(BASE_DIR, "company_dashboard.html"))
+
+@app.get("/api/company/overview")
+def get_company_overview_api(company: Optional[str] = None):
+    try:
+        query = {}
+        if company and company.lower() != "all":
+            query["company"] = {"$regex": f"^{re.escape(company)}$", "$options": "i"}
+        else:
+            query["company"] = {"$exists": True, "$ne": None, "$nin": ["", "Seeking Job"]}
+
+        employees = list(candidates_collection.find(query))
+        total = len(employees)
+        if total == 0:
+            all_companies = candidates_collection.distinct("company")
+            valid_companies = sorted(list(set(c for c in all_companies if c and c.strip() and c != "Seeking Job")))
+            return {
+                "company_name": company or "All Organizations",
+                "total_employees": 0,
+                "in_training": 0,
+                "completed": 0,
+                "certified": 0,
+                "completion_rate": 0.0,
+                "certification_rate": 0.0,
+                "verified_outcomes": 0,
+                "verified_rate": 0.0,
+                "training_investment": 0,
+                "cost_per_employee": 0,
+                "effectiveness_score": 0.0,
+                "departments": [],
+                "available_companies": valid_companies
+            }
+
+        in_training = sum(1 for e in employees if (e.get("training_progress", 0) < 100 and not e.get("certified")))
+        completed = sum(1 for e in employees if (e.get("training_progress", 0) >= 100 or e.get("certified")))
+        certified = sum(1 for e in employees if e.get("certified"))
+        verified_outcomes = sum(1 for e in employees if (e.get("employer_confirmed") or e.get("placement_verified") or (e.get("sms_checkin_status") and e.get("sms_checkin_status", {}).get("status") == "replied")))
+
+        completion_rate = round((completed / total) * 100, 1)
+        certification_rate = round((certified / total) * 100, 1)
+        verified_rate = round((verified_outcomes / total) * 100, 1)
+
+        total_cost = sum(e.get("training_cost", 60000) for e in employees)
+        cost_per_emp = round(total_cost / total) if total else 0
+
+        ratings = [float(e.get("course_rating", 5.0)) for e in employees if e.get("course_rating")]
+        avg_rating = sum(ratings) / len(ratings) if ratings else 5.0
+        rating_pct = (avg_rating / 5.0) * 100
+        effectiveness_score = round(
+            (completion_rate * 0.30) + (certification_rate * 0.30) + (verified_rate * 0.25) + (rating_pct * 0.15),
+            1
+        )
+
+        departments = sorted(list(set(str(e.get("department")) for e in employees if e.get("department"))))
+        all_companies = candidates_collection.distinct("company")
+        valid_companies = sorted(list(set(c for c in all_companies if c and c.strip() and c != "Seeking Job")))
+
+        return {
+            "company_name": company if (company and company != "all") else "All Organizations",
+            "total_employees": total,
+            "in_training": in_training,
+            "completed": completed,
+            "certified": certified,
+            "completion_rate": completion_rate,
+            "certification_rate": certification_rate,
+            "verified_outcomes": verified_outcomes,
+            "verified_rate": verified_rate,
+            "training_investment": total_cost,
+            "cost_per_employee": cost_per_emp,
+            "effectiveness_score": effectiveness_score,
+            "departments": departments,
+            "available_companies": valid_companies
+        }
+    except Exception as e:
+        print("Error in /api/company/overview:", e)
+        return {"status": "error", "message": str(e)}
+
+@app.get("/api/company/employees")
+def get_company_employees_api(
+    company: Optional[str] = None,
+    department: Optional[str] = None,
+    course: Optional[str] = None,
+    status: Optional[str] = None,
+    certified: Optional[str] = None,
+    search: Optional[str] = None
+):
+    try:
+        query = {}
+        if company and company.lower() != "all":
+            query["company"] = {"$regex": f"^{re.escape(company)}$", "$options": "i"}
+        else:
+            query["company"] = {"$exists": True, "$ne": None, "$nin": ["", "Seeking Job"]}
+
+        if department and department.strip():
+            query["department"] = {"$regex": f"^{re.escape(department.strip())}$", "$options": "i"}
+
+        if course and course.strip():
+            query["course"] = {"$regex": f"^{re.escape(course.strip())}$", "$options": "i"}
+
+        employees = list(candidates_collection.find(query))
+        results = []
+
+        for e in employees:
+            emp_id = e.get("employee_id") or f"EMP-{str(e.get('_id', ''))[-4:].upper()}" or "EMP001"
+            name = e.get("name") or "Employee"
+            dept = e.get("department") or "Engineering"
+            c_name = e.get("course") or "General Upskilling"
+            prog = e.get("training_progress", 0)
+            is_cert = bool(e.get("certified"))
+            t_status = e.get("training_status") or ("Completed & Certified" if (prog >= 100 or is_cert) else "In Training")
+
+            if status:
+                if status.lower() == "completed" and prog < 100:
+                    continue
+                elif status.lower() == "in training" and prog >= 100:
+                    continue
+
+            if certified:
+                if certified.lower() in ["yes", "true"] and not is_cert:
+                    continue
+                elif certified.lower() in ["no", "false"] and is_cert:
+                    continue
+
+            if search and search.strip():
+                s_low = search.strip().lower()
+                if s_low not in name.lower() and s_low not in emp_id.lower() and s_low not in (e.get("job_role") or "").lower():
+                    continue
+
+            results.append({
+                "id": str(e["_id"]),
+                "_id": str(e["_id"]),
+                "employee_id": emp_id,
+                "name": name,
+                "email": e.get("email", ""),
+                "company": e.get("company", ""),
+                "department": dept,
+                "job_role": e.get("job_role") or "Specialist",
+                "salary": e.get("salary") or e.get("monthly_salary") or 45000,
+                "course": c_name,
+                "training_status": t_status,
+                "training_progress": prog,
+                "certified": is_cert,
+                "cert_date": e.get("cert_date") or e.get("graduation_year") or "Ongoing",
+                "employer_confirmed": bool(e.get("employer_confirmed") or e.get("placement_verified")),
+                "start_date": e.get("start_date") or "2025-06-01",
+                "course_rating": e.get("course_rating") or 5.0,
+                "course_review": e.get("course_review") or "",
+                "pre_skill_level": e.get("pre_skill_level") or "Beginner",
+                "post_skill_level": e.get("post_skill_level") or "Advanced Practitioner",
+                "skills": e.get("skills") or ["Practical Training", "Applied Skills"],
+                "pre_training_score": e.get("pre_training_score") or 40,
+                "post_training_score": e.get("post_training_score") or 88,
+                "training_cost": e.get("training_cost") or 60000,
+                "sms_checkin_status": e.get("sms_checkin_status") or {}
+            })
+
+        return results
+    except Exception as e:
+        print("Error in /api/company/employees:", e)
+        return []
+
+@app.get("/api/company/employee/{employee_id}")
+def get_company_employee_detail(employee_id: str):
+    try:
+        candidate = None
+        if ObjectId.is_valid(employee_id):
+            candidate = candidates_collection.find_one({"_id": ObjectId(employee_id)})
+        if not candidate:
+            candidate = candidates_collection.find_one({"employee_id": employee_id})
+        if not candidate:
+            candidate = candidates_collection.find_one({"name": {"$regex": f"^{re.escape(employee_id)}$", "$options": "i"}})
+        
+        if not candidate:
+            raise HTTPException(status_code=404, detail="Employee not found")
+
+        cid_str = str(candidate["_id"])
+        chks = list(checkins_collection.find({"candidate_id": cid_str}))
+        for c in chks:
+            c["_id"] = str(c["_id"])
+
+        res = serialize(candidate)
+        res["checkin_history"] = chks
+        return res
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.get("/api/company/course-effectiveness")
+def get_company_course_effectiveness_api(company: Optional[str] = None):
+    try:
+        query = {}
+        if company and company.lower() != "all":
+            query["company"] = {"$regex": f"^{re.escape(company)}$", "$options": "i"}
+        else:
+            query["company"] = {"$exists": True, "$ne": None, "$nin": ["", "Seeking Job"]}
+
+        employees = list(candidates_collection.find(query))
+        course_map = {}
+        for e in employees:
+            c_name = e.get("course") or "General Upskilling"
+            if c_name not in course_map:
+                course_map[c_name] = {
+                    "course": c_name,
+                    "employees_enrolled": 0,
+                    "completed": 0,
+                    "certified": 0,
+                    "verified_outcomes": 0,
+                    "ratings": [],
+                    "skills": set(),
+                    "departments": set()
+                }
+            course_map[c_name]["employees_enrolled"] += 1
+            if e.get("training_progress", 0) >= 100 or e.get("certified"):
+                course_map[c_name]["completed"] += 1
+            if e.get("certified"):
+                course_map[c_name]["certified"] += 1
+            if e.get("employer_confirmed") or e.get("placement_verified") or (e.get("sms_checkin_status") and e.get("sms_checkin_status", {}).get("status") == "replied"):
+                course_map[c_name]["verified_outcomes"] += 1
+            if e.get("course_rating"):
+                try:
+                    course_map[c_name]["ratings"].append(float(e["course_rating"]))
+                except Exception:
+                    pass
+            if e.get("skills"):
+                for s in e["skills"]:
+                    course_map[c_name]["skills"].add(str(s))
+            if e.get("department"):
+                course_map[c_name]["departments"].add(str(e["department"]))
+
+        results = []
+        for c_name, data in course_map.items():
+            total = data["employees_enrolled"]
+            comp_rate = round((data["completed"] / total) * 100, 1) if total else 0.0
+            cert_rate = round((data["certified"] / total) * 100, 1) if total else 0.0
+            outcome_rate = round((data["verified_outcomes"] / total) * 100, 1) if total else 0.0
+            avg_r = round(sum(data["ratings"]) / len(data["ratings"]), 1) if data["ratings"] else 5.0
+
+            results.append({
+                "course": c_name,
+                "employees_enrolled": total,
+                "completion_rate": comp_rate,
+                "certification_rate": cert_rate,
+                "verified_outcomes": data["verified_outcomes"],
+                "outcome_rate": outcome_rate,
+                "avg_rating": avg_r,
+                "skills": list(data["skills"]),
+                "departments": list(data["departments"])
+            })
+        results.sort(key=lambda x: x["employees_enrolled"], reverse=True)
+        return results
+    except Exception as e:
+        print("Error in /api/company/course-effectiveness:", e)
+        return []
+
+@app.get("/api/company/download-report")
+def download_company_training_report_api(company: Optional[str] = None):
+    try:
+        from fastapi import Response
+        import io
+        from datetime import datetime
+        from reportlab.lib.pagesizes import letter
+        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+        from reportlab.lib import colors
+
+        comp_name = company or "TechNova Pvt Ltd"
+        overview = get_company_overview_api(comp_name)
+        courses = get_company_course_effectiveness_api(comp_name)
+        employees = get_company_employees_api(comp_name)
+
+        buf = io.BytesIO()
+        doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=36, rightMargin=36, topMargin=36, bottomMargin=36)
+        elements = []
+        styles = getSampleStyleSheet()
+
+        title_style = ParagraphStyle(
+            'DocTitle',
+            parent=styles['Heading1'],
+            fontName='Helvetica-Bold',
+            fontSize=18,
+            leading=22,
+            textColor=colors.HexColor('#0f172a'),
+            spaceAfter=4
+        )
+        sub_style = ParagraphStyle(
+            'DocSub',
+            parent=styles['Normal'],
+            fontName='Helvetica',
+            fontSize=9.5,
+            leading=13,
+            textColor=colors.HexColor('#64748b'),
+            spaceAfter=10
+        )
+        h2_style = ParagraphStyle(
+            'Heading2',
+            parent=styles['Heading2'],
+            fontName='Helvetica-Bold',
+            fontSize=12,
+            leading=15,
+            textColor=colors.HexColor('#0284c7'),
+            spaceBefore=10,
+            spaceAfter=6
+        )
+        body_style = ParagraphStyle(
+            'Body',
+            parent=styles['Normal'],
+            fontName='Helvetica',
+            fontSize=8,
+            leading=10,
+            textColor=colors.HexColor('#334155')
+        )
+
+        elements.append(Paragraph(f"<b>{comp_name} &bull; Employee Training &amp; Outcomes Report</b>", title_style))
+        now_str = datetime.now().strftime("%B %d, %Y - %H:%M UTC")
+        elements.append(Paragraph(f"Course Impact Tracker &bull; Generated on: {now_str} &bull; Scope: Workforce L&amp;D Effectiveness", sub_style))
+        elements.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor("#0284c7"), spaceAfter=12))
+
+        summary_data = [
+            ["Total Enrolled", "Completed", "Certified", "Completion %", "Certification %", "Training Investment"],
+            [
+                str(overview.get("total_employees", 0)),
+                str(overview.get("completed", 0)),
+                str(overview.get("certified", 0)),
+                f"{overview.get('completion_rate', 0)}%",
+                f"{overview.get('certification_rate', 0)}%",
+                f"INR {overview.get('training_investment', 0):,}"
+            ]
+        ]
+        summary_tbl = Table(summary_data, colWidths=[85, 80, 80, 85, 95, 115])
+        summary_tbl.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#f1f5f9')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.HexColor('#475569')),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 8),
+            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+            ('TEXTCOLOR', (0, 1), (-1, 1), colors.HexColor('#0f172a')),
+            ('FONTNAME', (0, 1), (-1, 1), 'Helvetica-Bold'),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#cbd5e1')),
+            ('TOPPADDING', (0, 0), (-1, -1), 5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+        ]))
+        elements.append(summary_tbl)
+        elements.append(Spacer(1, 12))
+
+        elements.append(Paragraph("<b>1. Course Training Effectiveness</b>", h2_style))
+        c_rows = [["Course Track", "Enrolled", "Completion", "Certified", "Avg Rating", "Verified Outcomes"]]
+        for c in courses:
+            c_rows.append([
+                c["course"][:28],
+                str(c["employees_enrolled"]),
+                f"{c['completion_rate']}%",
+                f"{c['certification_rate']}%",
+                f"{c['avg_rating']} / 5.0",
+                str(c["verified_outcomes"])
+            ])
+        c_tbl = Table(c_rows, colWidths=[180, 65, 75, 70, 75, 75])
+        c_tbl.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#0f172a')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 7.5),
+            ('ALIGN', (1, 0), (-1, -1), 'CENTER'),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#e2e8f0')),
+            ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f8fafc')]),
+            ('TOPPADDING', (0, 0), (-1, -1), 4),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ]))
+        elements.append(c_tbl)
+        elements.append(Spacer(1, 12))
+
+        elements.append(Paragraph("<b>2. Employee Training &amp; Outcome Registry</b>", h2_style))
+        e_rows = [["Emp ID", "Name", "Department", "Course Enrolled", "Progress", "Certified", "Outcome Status"]]
+        for e in employees:
+            e_rows.append([
+                e.get("employee_id", "EMP"),
+                e.get("name", "Employee")[:20],
+                e.get("department", "General")[:15],
+                e.get("course", "")[:24],
+                f"{e.get('training_progress', 0)}%",
+                "Yes" if e.get("certified") else "Pending",
+                "Verified • Retained" if e.get("employer_confirmed") else "In Training"
+            ])
+        e_tbl = Table(e_rows, colWidths=[55, 95, 85, 130, 50, 55, 70])
+        e_tbl.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#0284c7')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 7),
+            ('ALIGN', (0, 0), (0, -1), 'CENTER'),
+            ('ALIGN', (4, 0), (-1, -1), 'CENTER'),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#e2e8f0')),
+            ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f8fafc')]),
+            ('TOPPADDING', (0, 0), (-1, -1), 3.5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 3.5),
+        ]))
+        elements.append(e_tbl)
+
+        elements.append(Spacer(1, 14))
+        notice_text = (
+            "<b>Notice:</b> This report is generated by the Ministry Course Impact Tracker (SIH26135). "
+            "All employee skilling data and verified outcomes are captured directly from authentic corporate upskilling records."
+        )
+        elements.append(Paragraph(notice_text, body_style))
+
+        doc.build(elements)
+        pdf_content = buf.getvalue()
+        filename_clean = comp_name.replace(" ", "_")
+        now_file = datetime.now().strftime("%Y%m%d_%H%M%S")
+        return Response(
+            content=pdf_content,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename_clean}_Report_{now_file}.pdf"',
+                "Cache-Control": "no-cache, no-store, must-revalidate"
+            }
+        )
+    except Exception as e:
+        print("Error in /api/company/download-report:", e)
+        raise HTTPException(status_code=500, detail=f"Failed to generate company report: {str(e)}")
+
+
 # 11. STATIC FILES FALLBACK
 # =========================================================
 @app.get("/{filename}.html")

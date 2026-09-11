@@ -788,6 +788,16 @@
                 <span>Your data is safe and secure. Consent-based verification is used.</span>
             </div>
 
+                        <!-- DEMO CREDENTIALS SHORTCUTS -->
+            <div style="margin-top: 18px; padding: 12px 14px; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 12px; font-size: 11.5px; color: #94a3b8; line-height: 1.6;">
+                <div style="color: #38bdf8; font-weight: 700; margin-bottom: 5px; display: flex; align-items: center; gap: 6px;">
+                    <i class="fa-solid fa-key"></i> Demo Evaluation Credentials:
+                </div>
+                <div><strong style="color: #ffffff;">🏢 Company / Employer:</strong> <code style="color: #38bdf8;">hr@technova.com</code> &bull; Pass: <code style="color: #38bdf8;">Company@123</code></div>
+                <div><strong style="color: #ffffff;">📋 Official / Centre:</strong> <code style="color: #34d399;">official@skilling.gov.in</code> &bull; Pass: <code style="color: #34d399;">Official@123</code></div>
+                <div><strong style="color: #ffffff;">🏛️ Candidate / Alumni:</strong> <code style="color: #a855f7;">omkumar@gmail.com</code> &bull; Pass: <code style="color: #a855f7;">Any / Registered</code></div>
+            </div>
+
             <!-- SIGN UP LINK -->
             <div class="signup">
                 Don't have an account?
@@ -1154,7 +1164,7 @@
                     if (selectedCategory === "official") {
                         window.location.href = "admin.html";
                     } else if (selectedCategory === "employer") {
-                        window.location.href = "employer.html";
+                        window.location.href = "company_dashboard.html";
                     } else if (selectedCategory === "alumni") {
                         window.location.href = "alumni_details.html";
                     } else {
@@ -1286,7 +1296,7 @@
                 if (finalCategory === "official") {
                     window.location.href = "admin.html";
                 } else if (finalCategory === "employer") {
-                    window.location.href = "employer.html";
+                    window.location.href = "company_dashboard.html";
                 } else if (finalCategory === "alumni") {
                     window.location.href = "alumni_details.html";
                 } else {

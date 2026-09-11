@@ -1,0 +1,1644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Company Employee Training &amp; Outcome Tracker | Course Impact Tracker</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // Role-Based Access Guard for Company / Employer Portal
+        (function() {
+            const loggedIn = localStorage.getItem('userLoggedIn') === 'true';
+            const role = (localStorage.getItem('userCategory') || localStorage.getItem('userRole') || '').toLowerCase();
+            const adminToken = localStorage.getItem('adminToken');
+            
+            // Allow employers, company roles, official auditors, and admin sessions
+            const isAuthorized = loggedIn && (
+                role === 'employer' || 
+                role === 'company' || 
+                role === 'official' || 
+                role === 'training_centre' || 
+                adminToken
+            );
+
+            if (!isAuthorized) {
+                // If not authorized as company or admin, redirect to employer login
+                alert('🔒 Access Restricted: The Company Dashboard is reserved for Corporate Employers and HR/L&D Managers.\n\nPlease log in with an Employer account.');
+                window.location.replace('index1.html?redirect=company_dashboard.html&role=employer');
+            }
+        })();
+    </script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+        }
+
+        body {
+            background: #0b1120;
+            color: #f1f5f9;
+            min-height: 100vh;
+            padding-bottom: 60px;
+        }
+
+        /* Container */
+        .container {
+            max-width: 1360px;
+            margin: 28px auto;
+            padding: 0 24px;
+        }
+
+        /* Page Header */
+        .page-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-bottom: 24px;
+            padding-bottom: 18px;
+            border-bottom: 1px solid #1e293b;
+        }
+
+        .header-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .org-icon-badge {
+            width: 52px;
+            height: 52px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(37, 99, 235, 0.3));
+            border: 1.5px solid rgba(56, 189, 248, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: #38bdf8;
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.2);
+        }
+
+        .page-title {
+            font-size: 24px;
+            font-weight: 800;
+            color: #ffffff;
+            letter-spacing: 0.2px;
+        }
+
+        .page-subtitle {
+            font-size: 13.5px;
+            color: #94a3b8;
+            margin-top: 3px;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .company-select {
+            background: #0f172a;
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            color: #f1f5f9;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            outline: none;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .company-select:focus {
+            border-color: #38bdf8;
+            box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+        }
+
+        .btn-action {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 8px 15px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: none;
+        }
+
+        .btn-primary {
+            background: linear-gradient(90deg, #0284c7, #2563eb);
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+        }
+        .btn-primary:hover {
+            background: linear-gradient(90deg, #0369a1, #1d4ed8);
+            transform: translateY(-1px);
+        }
+
+        .btn-outline {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid #334155;
+            color: #cbd5e1;
+        }
+        .btn-outline:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+        }
+
+        /* Notice Banner */
+        .notice-banner {
+            background: rgba(56, 189, 248, 0.08);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            border-radius: 10px;
+            padding: 12px 18px;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            font-size: 13px;
+            color: #93c5fd;
+        }
+
+        /* KPI Cards Grid */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+        @media(max-width: 1200px) { .kpi-grid { grid-template-columns: repeat(3, 1fr); } }
+        @media(max-width: 700px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media(max-width: 460px) { .kpi-grid { grid-template-columns: 1fr; } }
+
+        .kpi-card {
+            background: #0f172a;
+            border: 1px solid #1e293b;
+            border-radius: 14px;
+            padding: 18px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 4px 18px rgba(0,0,0,0.25);
+            transition: transform 0.2s ease, border-color 0.2s ease;
+        }
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            border-color: #334155;
+        }
+
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+        }
+        .kpi-blue::before { background: #38bdf8; }
+        .kpi-amber::before { background: #fbbf24; }
+        .kpi-green::before { background: #34d399; }
+        .kpi-purple::before { background: #a855f7; }
+        .kpi-cyan::before { background: #06b6d4; }
+        .kpi-emerald::before { background: #10b981; }
+
+        .kpi-title {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .kpi-title i { font-size: 14px; }
+
+        .kpi-val {
+            font-size: 26px;
+            font-weight: 800;
+            color: #ffffff;
+            margin-top: 8px;
+        }
+
+        .kpi-sub {
+            font-size: 11.5px;
+            color: #94a3b8;
+            margin-top: 4px;
+        }
+
+        /* Section Cards */
+        .section-card {
+            background: #0f172a;
+            border: 1px solid #1e293b;
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 28px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+        }
+
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .section-title {
+            font-size: 17.5px;
+            font-weight: 700;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .section-desc {
+            font-size: 13px;
+            color: #94a3b8;
+            margin-top: 2px;
+        }
+
+        /* Filter Controls */
+        .filters-bar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 18px;
+            padding: 14px;
+            background: #0b1120;
+            border: 1px solid #1e293b;
+            border-radius: 12px;
+        }
+
+        .search-wrap {
+            flex: 1;
+            min-width: 220px;
+            position: relative;
+        }
+        .search-wrap input {
+            width: 100%;
+            background: #0f172a;
+            border: 1px solid #334155;
+            padding: 9px 12px 9px 36px;
+            border-radius: 8px;
+            color: #ffffff;
+            font-size: 13px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .search-wrap input:focus {
+            border-color: #38bdf8;
+        }
+        .search-wrap i {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #64748b;
+            font-size: 13px;
+        }
+
+        .filter-select {
+            background: #0f172a;
+            border: 1px solid #334155;
+            color: #e2e8f0;
+            padding: 9px 12px;
+            border-radius: 8px;
+            font-size: 12.5px;
+            outline: none;
+            cursor: pointer;
+            min-width: 150px;
+        }
+        .filter-select:focus {
+            border-color: #38bdf8;
+        }
+
+        /* Tables */
+        .table-responsive {
+            width: 100%;
+            overflow-x: auto;
+            border: 1px solid #1e293b;
+            border-radius: 10px;
+            background: #0b1120;
+        }
+
+        table.data-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 13px;
+        }
+
+        table.data-table thead th {
+            background: #1e293b;
+            color: #94a3b8;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            padding: 13px 15px;
+            border-bottom: 1px solid #334155;
+            white-space: nowrap;
+        }
+
+        table.data-table tbody td {
+            padding: 13px 15px;
+            border-bottom: 1px solid #1e293b;
+            color: #cbd5e1;
+            vertical-align: middle;
+        }
+
+        table.data-table tbody tr:hover {
+            background: rgba(255, 255, 255, 0.025);
+        }
+
+        /* Progress Bar */
+        .progress-bar-container {
+            width: 110px;
+            background: #1e293b;
+            height: 7px;
+            border-radius: 10px;
+            overflow: hidden;
+            display: inline-block;
+            vertical-align: middle;
+            margin-right: 8px;
+        }
+        .progress-bar-fill {
+            height: 100%;
+            border-radius: 10px;
+            transition: width 0.3s ease;
+        }
+        .fill-green { background: #10b981; }
+        .fill-blue { background: #3b82f6; }
+        .fill-amber { background: #f59e0b; }
+
+        /* Badges */
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .badge-green {
+            background: rgba(16, 185, 129, 0.18);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.4);
+        }
+        .badge-blue {
+            background: rgba(59, 130, 246, 0.18);
+            color: #60a5fa;
+            border: 1px solid rgba(59, 130, 246, 0.4);
+        }
+        .badge-amber {
+            background: rgba(245, 158, 11, 0.18);
+            color: #fbbf24;
+            border: 1px solid rgba(245, 158, 11, 0.4);
+        }
+        .badge-purple {
+            background: rgba(168, 85, 247, 0.18);
+            color: #c084fc;
+            border: 1px solid rgba(168, 85, 247, 0.4);
+        }
+
+        /* 2-Column Analytics Grid */
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        @media(max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+
+        /* Investment Cards Grid */
+        .investment-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 14px;
+            margin-top: 16px;
+        }
+        @media(max-width: 1100px) { .investment-grid { grid-template-columns: repeat(3, 1fr); } }
+        @media(max-width: 600px) { .investment-grid { grid-template-columns: 1fr; } }
+
+        .invest-box {
+            background: #0b1120;
+            border: 1px solid #1e293b;
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+        }
+        .invest-box.highlight {
+            border-color: rgba(56, 189, 248, 0.4);
+            background: rgba(56, 189, 248, 0.05);
+        }
+        .invest-title {
+            font-size: 11px;
+            font-weight: 700;
+            color: #94a3b8;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+        }
+        .invest-val {
+            font-size: 20px;
+            font-weight: 800;
+            color: #ffffff;
+        }
+        .invest-sub {
+            font-size: 11px;
+            color: #64748b;
+            margin-top: 4px;
+        }
+
+        /* Employee Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(5px);
+            z-index: 10050;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .modal-content {
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 16px;
+            width: 100%;
+            max-width: 720px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.6);
+            padding: 28px;
+            position: relative;
+        }
+        .modal-close {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #94a3b8;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        .modal-close:hover {
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        /* Lifecycle Timeline Mini */
+        .journey-step-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: 20px 0;
+            position: relative;
+        }
+        .journey-step-bar::before {
+            content: '';
+            position: absolute;
+            left: 20px;
+            right: 20px;
+            top: 14px;
+            height: 2px;
+            background: #334155;
+            z-index: 1;
+        }
+        .step-item {
+            position: relative;
+            z-index: 2;
+            text-align: center;
+            width: 70px;
+        }
+        .step-circle {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: #1e293b;
+            border: 2px solid #475569;
+            color: #94a3b8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 6px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        .step-circle.active {
+            background: #0284c7;
+            border-color: #38bdf8;
+            color: #ffffff;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
+        }
+        .step-circle.done {
+            background: #059669;
+            border-color: #34d399;
+            color: #ffffff;
+        }
+        .step-name {
+            font-size: 10px;
+            color: #94a3b8;
+            font-weight: 600;
+            line-height: 1.2;
+        }
+
+        /* Print styles */
+        @media print {
+            body { background: #ffffff !important; color: #000000 !important; }
+            #unified-navbar, .filters-bar, .header-actions, .modal-overlay, #sidebarDrawer, #sidebarBackdrop { display: none !important; }
+            .section-card, .kpi-card, .table-responsive { box-shadow: none !important; border-color: #cccccc !important; background: #ffffff !important; }
+            table.data-table thead th { background: #f1f5f9 !important; color: #000000 !important; }
+            table.data-table tbody td { color: #000000 !important; border-bottom-color: #eeeeee !important; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- GLOBAL NAVIGATION BAR -->
+<nav id="unified-navbar" style="position: sticky; top: 0; left: 0; width: 100%; background: #0f172a; border-bottom: 1px solid #1e293b; display: flex; align-items: center; justify-content: space-between; padding: 10px 24px; box-sizing: border-box; z-index: 9999; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; box-shadow: 0 4px 20px rgba(0,0,0,0.3);">
+    <!-- TOP LEFT: 3-line hamburger, Brand -->
+    <div style="display: flex; align-items: center; gap: 12px;">
+        <button id="sidebarToggleBtn" onclick="toggleSidebarMenu()" aria-label="Open Features Menu" title="Features Menu" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: #f1f5f9; width: 38px; height: 38px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s ease;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+        </button>
+
+        <!-- Profile Link -->
+        <a href="profile.html" id="myProfileNavBtn" title="My Profile" style="display: flex; align-items: center; gap: 8px; background: rgba(37, 99, 235, 0.15); border: 1px solid rgba(59, 130, 246, 0.4); color: #93c5fd; padding: 6px 13px; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600; transition: all 0.2s ease;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            <span>My Profile</span>
+        </a>
+
+        <!-- Brand -->
+        <a href="profile.html" style="display: flex; align-items: center; gap: 8px; text-decoration: none; margin-left: 6px;">
+            <span style="font-size: 20px;">🎓</span>
+            <span style="color: #ffffff; font-weight: 700; font-size: 17px; letter-spacing: 0.5px;">Course Impact Tracker</span>
+        </a>
+    </div>
+
+    <!-- TOP RIGHT: Employer Switcher, Endorsement Portal, Admin, Logout -->
+    <div style="display: flex; align-items: center; gap: 10px; flex-shrink: 0;">
+        <a href="employer.html" class="btn-action btn-outline" style="font-size: 12px; padding: 6px 12px;" title="Placement Verification Portal">
+            <i class="fa-solid fa-signature" style="color: #38bdf8;"></i>
+            <span>Endorse Placement</span>
+        </a>
+        <a href="admin_login.html" id="adminPortalNavBtn" title="Administrative Portal" style="color: #38bdf8; text-decoration: none; font-size: 12px; font-weight: 700; padding: 6px 12px; border: 1.5px solid rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.12); border-radius: 6px; display: inline-flex; align-items: center; gap: 6px;">
+            <i class="fa-solid fa-shield-halved"></i>
+            <span>Admin</span>
+        </a>
+        <a href="index1.html" onclick="localStorage.removeItem('userLoggedIn')" style="color: #f87171; text-decoration: none; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid rgba(248, 113, 113, 0.4); border-radius: 6px; display: inline-flex; align-items: center; gap: 4px;">
+            🚪 Logout
+        </a>
+    </div>
+</nav>
+
+<!-- SIDEBAR DRAWER -->
+<div id="sidebarBackdrop" onclick="toggleSidebarMenu()" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); backdrop-filter: blur(4px); z-index: 10000; transition: opacity 0.3s ease;"></div>
+<aside id="sidebarDrawer" style="position: fixed; top: 0; left: -340px; width: 320px; height: 100vh; background: #0f172a; border-right: 1px solid #1e293b; z-index: 10001; transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; box-shadow: 15px 0 40px rgba(0,0,0,0.6); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 20px; border-bottom: 1px solid #1e293b; background: #0b1120;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <span style="font-size: 22px;">🎓</span>
+            <div>
+                <div style="color: #ffffff; font-weight: 700; font-size: 15px;">Course Impact Tracker</div>
+                <div style="color: #64748b; font-size: 11px;">Workforce &amp; Training Insights</div>
+            </div>
+        </div>
+        <button onclick="toggleSidebarMenu()" aria-label="Close Menu" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #94a3b8; width: 32px; height: 32px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+        </button>
+    </div>
+
+    <!-- Active Profile Tag -->
+    <a href="profile.html" style="display: flex; align-items: center; gap: 12px; margin: 14px 14px 6px; padding: 12px; background: rgba(37, 99, 235, 0.1); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 10px; text-decoration: none;">
+        <div style="width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #0284c7, #2563eb); display: flex; align-items: center; justify-content: center; color: #ffffff;">
+            <i class="fa-solid fa-building-user"></i>
+        </div>
+        <div style="overflow: hidden;">
+            <div id="drawerProfileName" style="color: #f1f5f9; font-weight: 600; font-size: 13.5px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;">Company Portal</div>
+            <div style="color: #93c5fd; font-size: 11px;">Employer / L&amp;D Workspace &rarr;</div>
+        </div>
+    </a>
+
+    <!-- Drawer Navigation Links -->
+    <div style="flex: 1; overflow-y: auto; padding: 8px 12px;">
+        <div style="font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.8px; color: #64748b; padding: 10px 10px 6px; font-weight: 700;">Stakeholder Portals</div>
+
+        <!-- 1. Company Dashboard (CURRENT) -->
+        <a href="company_dashboard.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #38bdf8; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.3);">
+            <span style="font-size: 18px; width: 24px; text-align: center;">🏢</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 700; color: #ffffff;">Company Dashboard</div>
+                <div style="font-size: 11px; color: #7dd3fc;">Employee training &amp; effectiveness</div>
+            </div>
+        </a>
+
+        <!-- 2. Placement Endorsement -->
+        <a href="employer.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05);">
+            <span style="font-size: 18px; width: 24px; text-align: center;">💼</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Placement Endorsement</div>
+                <div style="font-size: 11px; color: #94a3b8;">Verify candidate placements &amp; roles</div>
+            </div>
+        </a>
+
+        <!-- 3. Government / Admin Impact -->
+        <a href="admin.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05);">
+            <span style="font-size: 18px; width: 24px; text-align: center;">📊</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Govt Impact Analysis</div>
+                <div style="font-size: 11px; color: #94a3b8;">Programme-level public skilling ROI</div>
+            </div>
+        </a>
+
+        <!-- 4. Candidate Journey -->
+        <a href="journey.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05);">
+            <span style="font-size: 18px; width: 24px; text-align: center;">🚀</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Candidate Journey</div>
+                <div style="font-size: 11px; color: #94a3b8;">5-Stage progression &amp; retention trail</div>
+            </div>
+        </a>
+
+        <!-- 5. Courses -->
+        <a href="courses.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05);">
+            <span style="font-size: 18px; width: 24px; text-align: center;">📚</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Course Catalog</div>
+                <div style="font-size: 11px; color: #94a3b8;">Registered courses &amp; vouchers</div>
+            </div>
+        </a>
+
+        <!-- 6. Alumni Directory -->
+        <a href="alumni.html" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: #f1f5f9; text-decoration: none; font-size: 13.5px; border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05);">
+            <span style="font-size: 18px; width: 24px; text-align: center;">🤝</span>
+            <div style="flex: 1;">
+                <div style="font-weight: 600; color: #ffffff;">Alumni Directory</div>
+                <div style="font-size: 11px; color: #94a3b8;">Industry mentors &amp; peer network</div>
+            </div>
+        </a>
+    </div>
+
+    <div style="padding: 14px 16px; border-top: 1px solid #1e293b; background: #0b1120;">
+        <a href="index1.html" onclick="localStorage.removeItem('userLoggedIn')" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px; background: rgba(248, 113, 113, 0.1); border: 1px solid rgba(248, 113, 113, 0.3); color: #f87171; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600;">
+            <span>🚪</span> Logout
+        </a>
+    </div>
+</aside>
+
+<!-- MAIN CONTENT WRAPPER -->
+<div class="container">
+    <!-- PAGE HEADER -->
+    <div class="page-header">
+        <div class="header-title-wrap">
+            <div class="org-icon-badge">
+                <i class="fa-solid fa-building-circle-check"></i>
+            </div>
+            <div>
+                <div class="page-title" id="displayCompanyName">TechNova Pvt Ltd &bull; Workforce Training Dashboard</div>
+                <div class="page-subtitle">Tracking internal employee upskilling completion, certified competencies, and real workplace retention outcomes</div>
+            </div>
+        </div>
+        <div class="header-actions">
+            <!-- Organization Switcher -->
+            <label for="orgSwitcher" style="font-size: 12px; color: #94a3b8; font-weight: 600;">Organization:</label>
+            <select id="orgSwitcher" class="company-select" onchange="handleCompanyChange(this.value)">
+                <option value="TechNova Pvt Ltd" selected>TechNova Pvt Ltd (Demo)</option>
+                <option value="Tata Consultancy Services">Tata Consultancy Services</option>
+                <option value="all">All Organizations (Auditor View)</option>
+            </select>
+
+            <button class="btn-action btn-outline" onclick="window.print()" title="Print / Export View">
+                <i class="fa-solid fa-print"></i>
+                <span>Print</span>
+            </button>
+            <button class="btn-action btn-primary" onclick="downloadPdfReport()" title="Download Official PDF Report">
+                <i class="fa-solid fa-file-arrow-down"></i>
+                <span>Download Report</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- NOTICE BANNER: MANDATE & POSITIONING -->
+    <div class="notice-banner">
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <i class="fa-solid fa-circle-info" style="font-size: 17px; color: #38bdf8;"></i>
+            <span>
+                <strong>Corporate L&amp;D Purpose:</strong> Evaluating whether training investments made for company employees produced verified competencies, certifications, and measurable workplace skill retention.
+            </span>
+        </div>
+        <span class="badge badge-blue"><i class="fa-solid fa-shield-halved"></i> Role-Scoped Privacy Enforced</span>
+    </div>
+
+    <!-- 1. COMPANY OVERVIEW KPI GRID -->
+    <div class="kpi-grid">
+        <!-- KPI 1 -->
+        <div class="kpi-card kpi-blue">
+            <div class="kpi-title">
+                <span>Total Enrolled</span>
+                <i class="fa-solid fa-users" style="color: #38bdf8;"></i>
+            </div>
+            <div class="kpi-val" id="kpiTotal">--</div>
+            <div class="kpi-sub">Employees in training</div>
+        </div>
+
+        <!-- KPI 2 -->
+        <div class="kpi-card kpi-amber">
+            <div class="kpi-title">
+                <span>Currently Training</span>
+                <i class="fa-solid fa-hourglass-half" style="color: #fbbf24;"></i>
+            </div>
+            <div class="kpi-val" id="kpiInTraining" style="color: #fbbf24;">--</div>
+            <div class="kpi-sub">Active course progress</div>
+        </div>
+
+        <!-- KPI 3 -->
+        <div class="kpi-card kpi-green">
+            <div class="kpi-title">
+                <span>Completed Courses</span>
+                <i class="fa-solid fa-circle-check" style="color: #34d399;"></i>
+            </div>
+            <div class="kpi-val" id="kpiCompleted" style="color: #34d399;">--</div>
+            <div class="kpi-sub">100% curriculum covered</div>
+        </div>
+
+        <!-- KPI 4 -->
+        <div class="kpi-card kpi-purple">
+            <div class="kpi-title">
+                <span>Certifications</span>
+                <i class="fa-solid fa-award" style="color: #c084fc;"></i>
+            </div>
+            <div class="kpi-val" id="kpiCertified" style="color: #c084fc;">--</div>
+            <div class="kpi-sub">Assessed &amp; certified</div>
+        </div>
+
+        <!-- KPI 5 -->
+        <div class="kpi-card kpi-cyan">
+            <div class="kpi-title">
+                <span>Completion Rate</span>
+                <i class="fa-solid fa-chart-pie" style="color: #06b6d4;"></i>
+            </div>
+            <div class="kpi-val" id="kpiCompletionRate">--%</div>
+            <div class="kpi-sub">Workforce completion %</div>
+        </div>
+
+        <!-- KPI 6 -->
+        <div class="kpi-card kpi-emerald">
+            <div class="kpi-title">
+                <span>Verified Outcomes</span>
+                <i class="fa-solid fa-user-check" style="color: #10b981;"></i>
+            </div>
+            <div class="kpi-val" id="kpiVerifiedOutcomes" style="color: #10b981;">--</div>
+            <div class="kpi-sub" id="kpiVerifiedRate">100% Verified retention</div>
+        </div>
+    </div>
+
+    <!-- 2. SEARCH & FILTERABLE EMPLOYEE TRAINING TABLE -->
+    <div class="section-card">
+        <div class="section-header">
+            <div>
+                <div class="section-title">
+                    <i class="fa-solid fa-id-card-clip" style="color: #38bdf8;"></i>
+                    <span>Employee Training &amp; Outcomes Registry</span>
+                </div>
+                <div class="section-desc">Search, filter, and inspect training progress, certification records, and periodic check-in status for each employee</div>
+            </div>
+            <div style="font-size: 12px; color: #94a3b8;">
+                Showing <strong id="filterCount" style="color: #ffffff;">0</strong> employees
+            </div>
+        </div>
+
+        <!-- Filters Bar -->
+        <div class="filters-bar">
+            <div class="search-wrap">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="searchInput" placeholder="Search by Employee Name, ID, or Designation..." oninput="applyEmployeeFilters()">
+            </div>
+
+            <select id="filterDepartment" class="filter-select" onchange="applyEmployeeFilters()">
+                <option value="">All Departments</option>
+            </select>
+
+            <select id="filterCourse" class="filter-select" onchange="applyEmployeeFilters()">
+                <option value="">All Courses</option>
+            </select>
+
+            <select id="filterStatus" class="filter-select" onchange="applyEmployeeFilters()">
+                <option value="">All Training Status</option>
+                <option value="Completed">Completed (100%)</option>
+                <option value="In Training">In Training</option>
+            </select>
+
+            <select id="filterCertified" class="filter-select" onchange="applyEmployeeFilters()">
+                <option value="">All Certifications</option>
+                <option value="yes">Certified</option>
+                <option value="no">Pending Certification</option>
+            </select>
+
+            <button class="btn-action btn-outline" style="padding: 8px 12px; font-size: 12px;" onclick="resetFilters()">
+                <i class="fa-solid fa-rotate-left"></i> Reset
+            </button>
+        </div>
+
+        <!-- Table Responsive -->
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Employee ID &bull; Name</th>
+                        <th>Department</th>
+                        <th>Course Enrolled</th>
+                        <th>Training Progress</th>
+                        <th>Certification</th>
+                        <th>Completion Date</th>
+                        <th>Outcome / Check-in</th>
+                        <th style="text-align: right;">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="employeesTableBody">
+                    <tr><td colspan="8" style="text-align: center; padding: 25px; color: #94a3b8;">Loading employee training records...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 3. TRAINING EFFECTIVENESS & SKILL UPLIFT ANALYTICS -->
+    <div class="grid-2">
+        <!-- Chart 1: Course Completion & Certification -->
+        <div class="section-card" style="margin-bottom: 0;">
+            <div class="section-header">
+                <div>
+                    <div class="section-title">
+                        <i class="fa-solid fa-chart-column" style="color: #60a5fa;"></i>
+                        <span>Course Completion &amp; Certification Rates</span>
+                    </div>
+                    <div class="section-desc">Tracking syllabus completion vs official certification attainment by track</div>
+                </div>
+            </div>
+            <div style="height: 250px; position: relative;">
+                <canvas id="courseCompletionChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Chart 2: Skill Competency Progression (Pre vs Post) -->
+        <div class="section-card" style="margin-bottom: 0;">
+            <div class="section-header">
+                <div>
+                    <div class="section-title">
+                        <i class="fa-solid fa-arrow-trend-up" style="color: #34d399;"></i>
+                        <span>Before vs After Training Skill Uplift</span>
+                    </div>
+                    <div class="section-desc">Assessed baseline score vs post-training verified competency (0–100 Scale)</div>
+                </div>
+            </div>
+            <div style="height: 250px; position: relative;">
+                <canvas id="skillUpliftChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div style="height: 28px;"></div>
+
+    <!-- 4. TRAINING INVESTMENT & COST EFFECTIVENESS ANALYSIS -->
+    <div class="section-card">
+        <div class="section-header">
+            <div>
+                <div class="section-title">
+                    <i class="fa-solid fa-scale-balanced" style="color: #fbbf24;"></i>
+                    <span>Training Investment &amp; Cost Effectiveness</span>
+                </div>
+                <div class="section-desc">Correlating organization financial budget with certified skill delivery and workforce retention</div>
+            </div>
+            <span class="badge badge-amber"><i class="fa-solid fa-calculator"></i> Corporate ROI Model</span>
+        </div>
+
+        <div class="investment-grid">
+            <div class="invest-box">
+                <div class="invest-title">Training Investment</div>
+                <div class="invest-val" id="invTotalBudget" style="color: #38bdf8;">--</div>
+                <div class="invest-sub">Budget allocated to training</div>
+            </div>
+
+            <div class="invest-box">
+                <div class="invest-title">Employees Trained</div>
+                <div class="invest-val" id="invTrainedCount">--</div>
+                <div class="invest-sub">Active &amp; completed learners</div>
+            </div>
+
+            <div class="invest-box">
+                <div class="invest-title">Cost Per Employee</div>
+                <div class="invest-val" id="invCostPerEmp" style="color: #fbbf24;">--</div>
+                <div class="invest-sub">Average investment per seat</div>
+            </div>
+
+            <div class="invest-box">
+                <div class="invest-title">Completion Rate</div>
+                <div class="invest-val" id="invCompRate" style="color: #34d399;">--%</div>
+                <div class="invest-sub">Finished full syllabus</div>
+            </div>
+
+            <div class="invest-box">
+                <div class="invest-title">Certification Rate</div>
+                <div class="invest-val" id="invCertRate" style="color: #c084fc;">--%</div>
+                <div class="invest-sub">Passed industry assessment</div>
+            </div>
+
+            <div class="invest-box highlight">
+                <div class="invest-title"><i class="fa-solid fa-award"></i> Effectiveness Index</div>
+                <div class="invest-val" id="invEffectivenessScore" style="color: #38bdf8;">--%</div>
+                <div class="invest-sub">Composite training outcome score</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. COURSE EFFECTIVENESS COMPARISON TABLE -->
+    <div class="section-card">
+        <div class="section-header">
+            <div>
+                <div class="section-title">
+                    <i class="fa-solid fa-layer-group" style="color: #a855f7;"></i>
+                    <span>Course Effectiveness Comparison</span>
+                </div>
+                <div class="section-desc">Comparing outcomes across all training tracks utilized by the organization</div>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Course Track</th>
+                        <th>Employees Enrolled</th>
+                        <th>Completion Rate</th>
+                        <th>Certification Rate</th>
+                        <th>Average Rating</th>
+                        <th>Verified Outcomes</th>
+                        <th>Outcome Rate</th>
+                        <th>Core Competencies Gained</th>
+                    </tr>
+                </thead>
+                <tbody id="courseComparisonBody">
+                    <tr><td colspan="8" style="text-align: center; padding: 20px; color: #94a3b8;">Loading course comparison...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- 6. EMPLOYEE DETAIL VIEW MODAL -->
+<div id="inspectEmployeeModal" class="modal-overlay" onclick="handleModalBackdropClick(event)">
+    <div class="modal-content">
+        <button class="modal-close" onclick="closeEmployeeModal()" aria-label="Close modal">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+
+        <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid #334155;">
+            <div style="width: 54px; height: 54px; border-radius: 50%; background: linear-gradient(135deg, #0284c7, #2563eb); display: flex; align-items: center; justify-content: center; font-size: 22px; color: #ffffff; font-weight: 700;" id="modalAvatar">
+                ED
+            </div>
+            <div style="flex: 1;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <h2 id="modalEmpName" style="color: #ffffff; font-size: 20px; font-weight: 800;">Employee Name</h2>
+                    <span id="modalEmpIdBadge" class="badge badge-blue">EMP001</span>
+                </div>
+                <div id="modalEmpRoleDept" style="color: #94a3b8; font-size: 13.5px; margin-top: 2px;">Software Engineer &bull; Engineering</div>
+                <div id="modalEmpEmail" style="color: #64748b; font-size: 12px; margin-top: 1px;">rohan@technova.com</div>
+            </div>
+        </div>
+
+        <!-- 5-Stage Candidate Lifecycle Tracker -->
+        <div style="margin-bottom: 20px;">
+            <div style="font-size: 12px; font-weight: 700; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px;">
+                <i class="fa-solid fa-route" style="color: #38bdf8;"></i> Candidate Training Lifecycle
+            </div>
+            <div class="journey-step-bar">
+                <div class="step-item">
+                    <div class="step-circle done"><i class="fa-solid fa-check"></i></div>
+                    <div class="step-name">1. Enrolment</div>
+                </div>
+                <div class="step-item">
+                    <div class="step-circle done" id="modalStepTraining"><i class="fa-solid fa-check"></i></div>
+                    <div class="step-name">2. Training</div>
+                </div>
+                <div class="step-item">
+                    <div class="step-circle" id="modalStepCert">3</div>
+                    <div class="step-name">3. Certification</div>
+                </div>
+                <div class="step-item">
+                    <div class="step-circle done"><i class="fa-solid fa-check"></i></div>
+                    <div class="step-name">4. Placement</div>
+                </div>
+                <div class="step-item">
+                    <div class="step-circle" id="modalStepCheckin">5</div>
+                    <div class="step-name">5. Check-ins</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Training Progress & Details Grid -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px;">
+            <div style="background: #0b1120; border: 1px solid #1e293b; border-radius: 10px; padding: 14px;">
+                <div style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase;">Course Track</div>
+                <div id="modalCourse" style="font-size: 14px; font-weight: 700; color: #ffffff; margin-top: 4px;">Full Stack Development</div>
+                <div style="margin-top: 8px;">
+                    <div style="display: flex; justify-content: space-between; font-size: 11.5px; color: #cbd5e1; margin-bottom: 4px;">
+                        <span>Progress</span>
+                        <strong id="modalProgressText">100%</strong>
+                    </div>
+                    <div style="background: #1e293b; height: 8px; border-radius: 10px; overflow: hidden;">
+                        <div id="modalProgressBar" style="width: 100%; height: 100%; background: #10b981; border-radius: 10px;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="background: #0b1120; border: 1px solid #1e293b; border-radius: 10px; padding: 14px;">
+                <div style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase;">Certification &amp; Date</div>
+                <div id="modalCertStatus" style="font-size: 14px; font-weight: 700; color: #34d399; margin-top: 4px;">Certified &bull; Nov 20, 2025</div>
+                <div style="margin-top: 8px; font-size: 12px; color: #94a3b8;">
+                    Assessment: <strong id="modalAssessmentStatus" style="color: #ffffff;">Passed with Distinction</strong>
+                </div>
+            </div>
+        </div>
+
+        <!-- Skills Progression: Pre vs Post -->
+        <div style="background: #0b1120; border: 1px solid #1e293b; border-radius: 10px; padding: 14px; margin-bottom: 20px;">
+            <div style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 8px;">
+                Skill Progression (Before &rarr; After Training)
+            </div>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+                <div>
+                    <div style="font-size: 11px; color: #64748b;">Pre-Training Baseline:</div>
+                    <span id="modalPreSkill" class="badge" style="background: rgba(255,255,255,0.06); color: #cbd5e1; font-size: 12px; padding: 4px 10px;">Intermediate</span>
+                </div>
+                <div style="font-size: 16px; color: #38bdf8;"><i class="fa-solid fa-arrow-right"></i></div>
+                <div>
+                    <div style="font-size: 11px; color: #64748b;">Post-Training Competency:</div>
+                    <span id="modalPostSkill" class="badge badge-green" style="font-size: 12px; padding: 4px 10px;">Advanced Full-Stack Architect</span>
+                </div>
+            </div>
+            <div id="modalSkillsList" style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px;">
+                <!-- Tag pills injected dynamically -->
+            </div>
+        </div>
+
+        <!-- Outcome & Check-in Details -->
+        <div style="background: #0b1120; border: 1px solid #1e293b; border-radius: 10px; padding: 14px; margin-bottom: 20px;">
+            <div style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 6px;">
+                Outcome &amp; Workplace Check-in History
+            </div>
+            <div id="modalCheckinSummary" style="font-size: 13px; color: #e2e8f0; line-height: 1.5;">
+                6-Month Check-in Verified via WhatsApp (Role Retained &bull; Promoted &bull; INR 52,000/mo)
+            </div>
+            <div id="modalCourseReview" style="font-size: 12px; color: #94a3b8; margin-top: 8px; font-style: italic; border-left: 2px solid #38bdf8; padding-left: 10px;">
+                "Exceptional full stack curriculum covering microservices and React."
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div style="display: flex; align-items: center; justify-content: flex-end; gap: 10px;">
+            <button class="btn-action btn-outline" onclick="closeEmployeeModal()">Close</button>
+            <a id="modalJourneyBtn" href="journey.html" target="_blank" class="btn-action btn-primary">
+                <span>View Full Journey Trail</span>
+                <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 11px;"></i>
+            </a>
+        </div>
+    </div>
+</div>
+
+<script>
+// ==========================================
+// STATE MANAGEMENT & GLOBAL VARIABLES
+// ==========================================
+let currentCompany = "TechNova Pvt Ltd";
+let allEmployees = [];
+let allCourses = [];
+let completionChartInstance = null;
+let skillUpliftChartInstance = null;
+
+// ==========================================
+// SIDEBAR DRAWER TOGGLE
+// ==========================================
+function toggleSidebarMenu() {
+    const drawer = document.getElementById('sidebarDrawer');
+    const backdrop = document.getElementById('sidebarBackdrop');
+    if (!drawer || !backdrop) return;
+    if (drawer.style.left === '0px') {
+        drawer.style.left = '-340px';
+        backdrop.style.display = 'none';
+    } else {
+        drawer.style.left = '0px';
+        backdrop.style.display = 'block';
+    }
+}
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        toggleSidebarMenu();
+        closeEmployeeModal();
+    }
+});
+
+// Update Profile Tag
+(function() {
+    const email = localStorage.getItem('userEmail');
+    if (email) {
+        const nameElem = document.getElementById('drawerProfileName');
+        if (nameElem) nameElem.textContent = email;
+        const btn = document.getElementById('myProfileNavBtn');
+        if (btn) btn.title = 'Logged in as: ' + email;
+    }
+})();
+
+// ==========================================
+// INITIAL DATA LOADING
+// ==========================================
+async function loadCompanyDashboard(companyName) {
+    currentCompany = companyName || "TechNova Pvt Ltd";
+    document.getElementById("displayCompanyName").textContent = (currentCompany === 'all' ? 'All Organizations' : currentCompany) + " • Workforce Training Dashboard";
+
+    // 1. Fetch Overview & KPIs
+    try {
+        const overviewResp = await fetch(`/api/company/overview?company=${encodeURIComponent(currentCompany)}`);
+        const overview = await overviewResp.json();
+
+        document.getElementById("kpiTotal").textContent = overview.total_employees || 0;
+        document.getElementById("kpiInTraining").textContent = overview.in_training || 0;
+        document.getElementById("kpiCompleted").textContent = overview.completed || 0;
+        document.getElementById("kpiCertified").textContent = overview.certified || 0;
+        document.getElementById("kpiCompletionRate").textContent = (overview.completion_rate || 0) + "%";
+        document.getElementById("kpiVerifiedOutcomes").textContent = overview.verified_outcomes || 0;
+        document.getElementById("kpiVerifiedRate").textContent = (overview.verified_rate || 0) + "% Verified retention";
+
+        // Investment section
+        document.getElementById("invTotalBudget").textContent = "INR " + (overview.training_investment || 0).toLocaleString();
+        document.getElementById("invTrainedCount").textContent = overview.total_employees || 0;
+        document.getElementById("invCostPerEmp").textContent = "INR " + (overview.cost_per_employee || 0).toLocaleString();
+        document.getElementById("invCompRate").textContent = (overview.completion_rate || 0) + "%";
+        document.getElementById("invCertRate").textContent = (overview.certification_rate || 0) + "%";
+        document.getElementById("invEffectivenessScore").textContent = (overview.effectiveness_score || 0) + "%";
+
+        // Populate company select dropdown options if available
+        if (overview.available_companies && overview.available_companies.length > 0) {
+            updateCompanyDropdown(overview.available_companies);
+        }
+    } catch (err) {
+        console.warn("Notice loading company overview:", err);
+    }
+
+    // 2. Fetch Employees List
+    try {
+        const empResp = await fetch(`/api/company/employees?company=${encodeURIComponent(currentCompany)}`);
+        allEmployees = await empResp.json();
+        populateFilterOptions(allEmployees);
+        renderEmployeesTable(allEmployees);
+    } catch (err) {
+        console.warn("Notice loading employees:", err);
+    }
+
+    // 3. Fetch Course Effectiveness
+    try {
+        const courseResp = await fetch(`/api/company/course-effectiveness?company=${encodeURIComponent(currentCompany)}`);
+        allCourses = await courseResp.json();
+        renderCourseComparison(allCourses);
+        renderAnalyticsCharts(allCourses, allEmployees);
+    } catch (err) {
+        console.warn("Notice loading course effectiveness:", err);
+    }
+}
+
+// ==========================================
+// RENDER EMPLOYEES TABLE
+// ==========================================
+function renderEmployeesTable(employees) {
+    const tbody = document.getElementById("employeesTableBody");
+    const countSpan = document.getElementById("filterCount");
+    if (!tbody) return;
+
+    countSpan.textContent = employees.length;
+    tbody.innerHTML = "";
+
+    if (!employees || employees.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; padding: 25px; color: #94a3b8;">No matching employee training records found.</td></tr>`;
+        return;
+    }
+
+    employees.forEach(emp => {
+        const tr = document.createElement("tr");
+        const progress = emp.training_progress || 0;
+        const fillClass = progress >= 100 ? "fill-green" : (progress >= 60 ? "fill-blue" : "fill-amber");
+        const isCertified = Boolean(emp.certified);
+
+        const checkinSummary = (emp.sms_checkin_status && emp.sms_checkin_status.summary) 
+            ? emp.sms_checkin_status.summary 
+            : (emp.employer_confirmed ? "Employer Endorsement Logged" : "Training Milestone Active");
+
+        tr.innerHTML = `
+            <td>
+                <div style="font-weight: 700; color: #ffffff; display: flex; align-items: center; gap: 8px;">
+                    <span class="badge badge-blue" style="font-size: 10px;">${emp.employee_id || 'EMP'}</span>
+                    <span>${emp.name}</span>
+                </div>
+                <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">${emp.job_role || 'Specialist'}</div>
+            </td>
+            <td><span class="badge" style="background: rgba(255,255,255,0.06); color: #e2e8f0;">${emp.department || 'Corporate'}</span></td>
+            <td style="font-weight: 600; color: #e2e8f0;">${emp.course || 'Technical Skilling'}</td>
+            <td>
+                <div class="progress-bar-container">
+                    <div class="progress-bar-fill ${fillClass}" style="width: ${progress}%;"></div>
+                </div>
+                <strong style="font-size: 11.5px; color: #ffffff;">${progress}%</strong>
+            </td>
+            <td>
+                ${isCertified 
+                    ? `<span class="badge badge-green"><i class="fa-solid fa-certificate"></i> Certified</span>` 
+                    : `<span class="badge badge-amber"><i class="fa-solid fa-hourglass"></i> In Progress</span>`
+                }
+            </td>
+            <td style="color: #cbd5e1; font-size: 12px;">${emp.cert_date || emp.graduation_year || 'Ongoing'}</td>
+            <td>
+                <span class="badge ${emp.employer_confirmed ? 'badge-green' : 'badge-purple'}" style="max-width: 190px; text-overflow: ellipsis; overflow: hidden;" title="${checkinSummary}">
+                    <i class="fa-solid fa-circle-check"></i> ${checkinSummary}
+                </span>
+            </td>
+            <td style="text-align: right;">
+                <button class="btn-action btn-outline" style="padding: 5px 10px; font-size: 11.5px;" onclick='openEmployeeModal(${JSON.stringify(emp)})'>
+                    <i class="fa-solid fa-eye" style="color: #38bdf8;"></i> Inspect
+                </button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+// ==========================================
+// RENDER COURSE COMPARISON TABLE
+// ==========================================
+function renderCourseComparison(courses) {
+    const tbody = document.getElementById("courseComparisonBody");
+    if (!tbody) return;
+    tbody.innerHTML = "";
+
+    if (!courses || courses.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; padding: 20px; color: #94a3b8;">No course tracking data for this organization yet.</td></tr>`;
+        return;
+    }
+
+    courses.forEach(c => {
+        const tr = document.createElement("tr");
+        const skillsPills = (c.skills || []).slice(0, 3).map(s => 
+            `<span class="badge" style="background: rgba(56, 189, 248, 0.12); color: #38bdf8; font-size: 10px; margin-right: 4px;">${s}</span>`
+        ).join("");
+
+        tr.innerHTML = `
+            <td style="font-weight: 700; color: #ffffff;">${c.course}</td>
+            <td style="font-weight: 600;">${c.employees_enrolled}</td>
+            <td><strong style="color: #34d399;">${c.completion_rate}%</strong></td>
+            <td><strong style="color: #c084fc;">${c.certification_rate}%</strong></td>
+            <td style="color: #fbbf24; font-weight: 700;">★ ${c.avg_rating} / 5.0</td>
+            <td>${c.verified_outcomes}</td>
+            <td><span class="badge badge-green">${c.outcome_rate}% Verified</span></td>
+            <td>${skillsPills || '<span style="color: #64748b; font-size: 11px;">Core Competencies</span>'}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+// ==========================================
+// RENDER ANALYTICS CHARTS (CHART.JS)
+// ==========================================
+function renderAnalyticsCharts(courses, employees) {
+    // 1. Course Completion & Certification Bar Chart
+    const ctx1 = document.getElementById("courseCompletionChart");
+    if (ctx1) {
+        if (completionChartInstance) completionChartInstance.destroy();
+
+        const labels = courses.map(c => c.course.length > 18 ? c.course.substring(0, 16) + '...' : c.course);
+        const compRates = courses.map(c => c.completion_rate);
+        const certRates = courses.map(c => c.certification_rate);
+
+        completionChartInstance = new Chart(ctx1, {
+            type: 'bar',
+            data: {
+                labels: labels.length ? labels : ['No Course Data'],
+                datasets: [
+                    {
+                        label: 'Completion Rate (%)',
+                        data: compRates.length ? compRates : [0],
+                        backgroundColor: 'rgba(56, 189, 248, 0.7)',
+                        borderColor: '#38bdf8',
+                        borderWidth: 1,
+                        borderRadius: 6
+                    },
+                    {
+                        label: 'Certification Rate (%)',
+                        data: certRates.length ? certRates : [0],
+                        backgroundColor: 'rgba(168, 85, 247, 0.7)',
+                        borderColor: '#a855f7',
+                        borderWidth: 1,
+                        borderRadius: 6
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { labels: { color: '#cbd5e1', font: { size: 11 } } }
+                },
+                scales: {
+                    x: { ticks: { color: '#94a3b8', font: { size: 11 } }, grid: { display: false } },
+                    y: { max: 100, ticks: { color: '#94a3b8', callback: v => v + '%' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+                }
+            }
+        });
+    }
+
+    // 2. Skill Uplift Before vs After Chart
+    const ctx2 = document.getElementById("skillUpliftChart");
+    if (ctx2) {
+        if (skillUpliftChartInstance) skillUpliftChartInstance.destroy();
+
+        const empSample = employees.slice(0, 5);
+        const empLabels = empSample.map(e => e.name.split(' ')[0] + ` (${e.employee_id || 'EMP'})`);
+        const preScores = empSample.map(e => e.pre_training_score || 35);
+        const postScores = empSample.map(e => e.post_training_score || 88);
+
+        skillUpliftChartInstance = new Chart(ctx2, {
+            type: 'bar',
+            data: {
+                labels: empLabels.length ? empLabels : ['Rohan', 'Ananya', 'Karthik', 'Neha'],
+                datasets: [
+                    {
+                        label: 'Baseline Score (Pre-Training)',
+                        data: preScores.length ? preScores : [45, 35, 42, 30],
+                        backgroundColor: 'rgba(100, 116, 139, 0.6)',
+                        borderColor: '#64748b',
+                        borderWidth: 1,
+                        borderRadius: 6
+                    },
+                    {
+                        label: 'Post-Training Verified Competency',
+                        data: postScores.length ? postScores : [94, 86, 92, 75],
+                        backgroundColor: 'rgba(52, 211, 153, 0.7)',
+                        borderColor: '#34d399',
+                        borderWidth: 1,
+                        borderRadius: 6
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { labels: { color: '#cbd5e1', font: { size: 11 } } }
+                },
+                scales: {
+                    x: { ticks: { color: '#94a3b8', font: { size: 11 } }, grid: { display: false } },
+                    y: { max: 100, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+                }
+            }
+        });
+    }
+}
+
+// ==========================================
+// FILTERS & SEARCH
+// ==========================================
+function populateFilterOptions(employees) {
+    const deptSelect = document.getElementById("filterDepartment");
+    const courseSelect = document.getElementById("filterCourse");
+    if (!deptSelect || !courseSelect) return;
+
+    const depts = new Set();
+    const courses = new Set();
+
+    employees.forEach(e => {
+        if (e.department) depts.add(e.department);
+        if (e.course) courses.add(e.course);
+    });
+
+    deptSelect.innerHTML = '<option value="">All Departments</option>';
+    depts.forEach(d => {
+        deptSelect.innerHTML += `<option value="${d}">${d}</option>`;
+    });
+
+    courseSelect.innerHTML = '<option value="">All Courses</option>';
+    courses.forEach(c => {
+        courseSelect.innerHTML += `<option value="${c}">${c}</option>`;
+    });
+}
+
+function applyEmployeeFilters() {
+    const searchVal = (document.getElementById("searchInput").value || "").toLowerCase().trim();
+    const deptVal = document.getElementById("filterDepartment").value;
+    const courseVal = document.getElementById("filterCourse").value;
+    const statusVal = document.getElementById("filterStatus").value;
+    const certVal = document.getElementById("filterCertified").value;
+
+    const filtered = allEmployees.filter(emp => {
+        // Search
+        if (searchVal) {
+            const nameMatch = (emp.name || "").toLowerCase().includes(searchVal);
+            const idMatch = (emp.employee_id || "").toLowerCase().includes(searchVal);
+            const roleMatch = (emp.job_role || "").toLowerCase().includes(searchVal);
+            if (!nameMatch && !idMatch && !roleMatch) return false;
+        }
+        // Dept
+        if (deptVal && emp.department !== deptVal) return false;
+        // Course
+        if (courseVal && emp.course !== courseVal) return false;
+        // Status
+        if (statusVal === "Completed" && (emp.training_progress || 0) < 100) return false;
+        if (statusVal === "In Training" && (emp.training_progress || 0) >= 100) return false;
+        // Certified
+        if (certVal === "yes" && !emp.certified) return false;
+        if (certVal === "no" && emp.certified) return false;
+
+        return true;
+    });
+
+    renderEmployeesTable(filtered);
+}
+
+function resetFilters() {
+    document.getElementById("searchInput").value = "";
+    document.getElementById("filterDepartment").value = "";
+    document.getElementById("filterCourse").value = "";
+    document.getElementById("filterStatus").value = "";
+    document.getElementById("filterCertified").value = "";
+    renderEmployeesTable(allEmployees);
+}
+
+// ==========================================
+// COMPANY SWITCHER
+// ==========================================
+function updateCompanyDropdown(companies) {
+    const select = document.getElementById("orgSwitcher");
+    if (!select) return;
+    const currentVal = select.value;
+
+    select.innerHTML = "";
+    // Primary demo
+    select.innerHTML += `<option value="TechNova Pvt Ltd" ${currentVal === 'TechNova Pvt Ltd' ? 'selected' : ''}>TechNova Pvt Ltd (Demo)</option>`;
+    
+    companies.forEach(c => {
+        if (c !== 'TechNova Pvt Ltd') {
+            select.innerHTML += `<option value="${c}" ${currentVal === c ? 'selected' : ''}>${c}</option>`;
+        }
+    });
+
+    select.innerHTML += `<option value="all" ${currentVal === 'all' ? 'selected' : ''}>All Organizations (Auditor View)</option>`;
+}
+
+function handleCompanyChange(newCompany) {
+    loadCompanyDashboard(newCompany);
+}
+
+// ==========================================
+// MODAL INSPECTION
+// ==========================================
+function openEmployeeModal(emp) {
+    const modal = document.getElementById("inspectEmployeeModal");
+    if (!modal) return;
+
+    // Initials Avatar
+    const initials = (emp.name || "E").split(" ").map(n => n[0]).join("").substring(0, 2).toUpperCase();
+    document.getElementById("modalAvatar").textContent = initials;
+    document.getElementById("modalEmpName").textContent = emp.name;
+    document.getElementById("modalEmpIdBadge").textContent = emp.employee_id || "EMP";
+    document.getElementById("modalEmpRoleDept").textContent = `${emp.job_role || 'Specialist'} • ${emp.department || 'Corporate'}`;
+    document.getElementById("modalEmpEmail").textContent = emp.email || "Confidential Employee Record";
+
+    // Course & Progress
+    document.getElementById("modalCourse").textContent = emp.course || "General Skilling";
+    const prog = emp.training_progress || 0;
+    document.getElementById("modalProgressText").textContent = prog + "%";
+    document.getElementById("modalProgressBar").style.width = prog + "%";
+    document.getElementById("modalProgressBar").style.background = prog >= 100 ? "#10b981" : (prog >= 60 ? "#3b82f6" : "#f59e0b");
+
+    // Certification & Date
+    const isCert = Boolean(emp.certified);
+    document.getElementById("modalCertStatus").textContent = isCert 
+        ? `Certified • ${emp.cert_date || emp.graduation_year || 'Verified'}`
+        : `Pending • Expected ${emp.cert_date || 'Q4 2026'}`;
+    document.getElementById("modalCertStatus").style.color = isCert ? "#34d399" : "#fbbf24";
+    document.getElementById("modalAssessmentStatus").textContent = isCert ? "Passed with Distinction (Verified Assessment)" : "Final Capstone Pending Evaluation";
+
+    // Lifecycle Timeline Circles
+    const stepTraining = document.getElementById("modalStepTraining");
+    const stepCert = document.getElementById("modalStepCert");
+    const stepCheckin = document.getElementById("modalStepCheckin");
+
+    if (prog >= 100) {
+        stepTraining.className = "step-circle done";
+        stepTraining.innerHTML = '<i class="fa-solid fa-check"></i>';
+    } else {
+        stepTraining.className = "step-circle active";
+        stepTraining.innerHTML = '<i class="fa-solid fa-hourglass-half"></i>';
+    }
+
+    if (isCert) {
+        stepCert.className = "step-circle done";
+        stepCert.innerHTML = '<i class="fa-solid fa-check"></i>';
+    } else {
+        stepCert.className = "step-circle";
+        stepCert.textContent = "3";
+    }
+
+    if (emp.employer_confirmed || (emp.sms_checkin_status && emp.sms_checkin_status.status === 'replied')) {
+        stepCheckin.className = "step-circle done";
+        stepCheckin.innerHTML = '<i class="fa-solid fa-check"></i>';
+    } else {
+        stepCheckin.className = "step-circle";
+        stepCheckin.textContent = "5";
+    }
+
+    // Skills
+    document.getElementById("modalPreSkill").textContent = emp.pre_skill_level || "Beginner";
+    document.getElementById("modalPostSkill").textContent = emp.post_skill_level || "Advanced Practitioner";
+
+    const skillsContainer = document.getElementById("modalSkillsList");
+    skillsContainer.innerHTML = "";
+    const skills = emp.skills || ["Core Fundamentals", "Applied Architecture"];
+    skills.forEach(s => {
+        skillsContainer.innerHTML += `<span class="badge" style="background: rgba(56, 189, 248, 0.12); color: #38bdf8; font-size: 11px;">${s}</span>`;
+    });
+
+    // Checkin & Review
+    const checkinTxt = (emp.sms_checkin_status && emp.sms_checkin_status.summary) 
+        ? emp.sms_checkin_status.summary 
+        : (emp.employer_confirmed ? "Employer Endorsement & Role Confirmed" : "Active corporate training enrollment");
+    document.getElementById("modalCheckinSummary").textContent = checkinTxt;
+
+    const reviewTxt = emp.course_review ? `"${emp.course_review}"` : `"Curriculum verified and completed per corporate L&D upskilling goals."`;
+    document.getElementById("modalCourseReview").textContent = reviewTxt;
+
+    // Direct journey link
+    const journeyLink = document.getElementById("modalJourneyBtn");
+    const candId = emp.id || emp._id;
+    if (candId) {
+        journeyLink.href = `journey.html?candidate_id=${candId}`;
+    } else {
+        journeyLink.href = `journey.html`;
+    }
+
+    modal.style.display = "flex";
+}
+
+function closeEmployeeModal() {
+    const modal = document.getElementById("inspectEmployeeModal");
+    if (modal) modal.style.display = "none";
+}
+
+function handleModalBackdropClick(event) {
+    if (event.target.id === "inspectEmployeeModal") {
+        closeEmployeeModal();
+    }
+}
+
+// ==========================================
+// DOWNLOAD PDF REPORT
+// ==========================================
+function downloadPdfReport() {
+    const url = `/api/company/download-report?company=${encodeURIComponent(currentCompany)}`;
+    window.open(url, '_blank');
+}
+
+// ==========================================
+// INITIAL TRIGGER
+// ==========================================
+loadCompanyDashboard("TechNova Pvt Ltd");
+</script>
+
+</body>
+</html>

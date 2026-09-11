@@ -3,6 +3,19 @@
 
 Course Impact Tracker is an end-to-end skilling verification, candidate lifecycle tracking, and investment analytics platform designed for the Smart India Hackathon (SIH26135). It replaces unverified initial placement claims with evidence-based, 24-month post-skilling career retention and wage progression tracking.
 
+
+### 6. 🏢 Company / Employer Workforce Training Module (`company_dashboard.html`)
+- **Core Purpose**: Enables organizations to track whether corporate training investments made for their employees produced verified competencies, course completions, industry certifications, and measurable workplace retention.
+- **Key Capabilities**:
+  - **Company Overview**: Real-time KPI cards for enrolled employees, active trainees, completions, certifications, and verified outcomes.
+  - **Employee Training Table**: Multi-filter searchable registry across department, course track, training status, and certification.
+  - **Training Effectiveness**: Chart.js analytics tracking syllabus completion vs official certification, plus Before vs After training skill competency uplift benchmarks.
+  - **Training Investment Analysis**: Budget tracking, cost per trained employee, and weighted Training Effectiveness Index.
+  - **Employee Detail Modal**: Full 5-stage candidate lifecycle view (`journey.html` integration), pre/post skill profile, and milestone check-in trail.
+  - **Course Effectiveness Matrix**: Course-wise comparison across enrolled workforce, completion rate, certification rate, and star reviews.
+  - **Official PDF Report**: Downloadable workforce training summary generated via ReportLab (`/api/company/download-report`).
+  - **Demo Organization**: Pre-seeded with **TechNova Pvt Ltd** (`EMP001`–`EMP004`) and multi-tenant support for **Tata Consultancy Services**.
+
 ---
 
 ## 👥 Multi-Role Portals & Access Control
@@ -67,7 +80,11 @@ For rapid evaluation, use these pre-configured demo credentials on `index1.html`
   - Email: `official@skilling.gov.in`
   - Password: `Official@123`
   - Role: `Official / Centre` &rarr; Opens `admin.html`
-- **Employer / Corporate Recruiter**:
+- **Company / Employer L&D (TechNova Pvt Ltd)**:
+  - Email: `hr@technova.com`
+  - Password: `Company@123`
+  - Role: `Employer` &rarr; Opens `company_dashboard.html`
+- **Employer / Corporate Recruiter (Tata Consultancy Services)**:
   - Email: `recruiter@tcs.com`
   - Password: `Employer@123`
   - Role: `Employer` &rarr; Opens `employer.html`
