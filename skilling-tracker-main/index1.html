@@ -1243,6 +1243,10 @@
                         userData = resJson.user;
                     } else {
                         errorMessage = resJson.detail || "Invalid login credentials.";
+                        if (resp.status === 403 || (resJson.detail && resJson.detail.includes("deactivated"))) {
+                            alert("Your account has been deactivated. Please contact the administrator.");
+                            return;
+                        }
                     }
                 } catch (netErr) {
                     console.warn("Backend login connection warning (verifying local cache):", netErr);
@@ -1250,6 +1254,10 @@
 
                 // LOCAL FALLBACK VERIFICATION: Check registeredUsers in localStorage
                 if (!loginSuccess) {
+                    if (errorMessage && errorMessage.includes("deactivated")) {
+                        alert("Your account has been deactivated. Please contact the administrator.");
+                        return;
+                    }
                     const localUsers = getLocalUsers();
                     const matchedUser = localUsers.find(u => u.email.toLowerCase() === email.toLowerCase());
 

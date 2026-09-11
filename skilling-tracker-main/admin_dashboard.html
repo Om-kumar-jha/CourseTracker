@@ -590,6 +590,195 @@
             </div>
         </div>
 
+        <!-- =========================================================
+             CANDIDATE ACCOUNT MANAGEMENT SECTION
+        ========================================================= -->
+        <div class="table-card" style="margin-top: 32px;" id="candidateManagementSection">
+            <div class="table-header-bar">
+                <div>
+                    <h2 class="table-title">
+                        <i class="fa-solid fa-users-gear" style="color: #38bdf8;"></i>
+                        <span>Candidate Account Management</span>
+                    </h2>
+                    <p style="font-size: 13px; color: #94a3b8; margin-top: 5px; line-height: 1.5;">
+                        View, deactivate, or reactivate candidate accounts. Deactivating revokes login access while strictly preserving all historical training, certification, placement, and survey records.
+                    </p>
+                </div>
+
+                <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                    <div style="position: relative;">
+                        <i class="fa-solid fa-magnifying-glass" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #64748b; font-size: 13px;"></i>
+                        <input type="text" id="candSearchInput" placeholder="Search by name, candidate ID, course..." oninput="filterCandidatesTable()" style="background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 8px 14px 8px 34px; color: #ffffff; font-size: 13px; outline: none; min-width: 270px; transition: border-color 0.2s;">
+                    </div>
+                    <button onclick="fetchCandidatesData()" class="btn-refresh" title="Refresh Candidate List">
+                        <i class="fa-solid fa-rotate"></i>
+                        <span>Refresh Accounts</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Candidate Management Table -->
+            <div class="table-responsive">
+                <table class="investment-table" id="candidateAccountsTable">
+                    <thead>
+                        <tr>
+                            <th style="min-width: 140px;">Candidate ID</th>
+                            <th style="min-width: 180px;">Candidate Name</th>
+                            <th style="min-width: 180px;">Course</th>
+                            <th style="text-align: center; min-width: 130px;">Account Status</th>
+                            <th style="text-align: center; min-width: 260px;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="candidatesTableBody">
+                        <tr>
+                            <td colspan="5" class="empty-state">
+                                <i class="fa-solid fa-spinner fa-spin fa-2x" style="color: #38bdf8; margin-bottom: 12px; display: block;"></i>
+                                Loading candidate registry accounts...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 16px; flex-wrap: wrap; gap: 10px; font-size: 12.5px; color: #94a3b8;">
+                <span id="candidateCountSummary">Showing candidate records</span>
+                <div style="display: flex; align-items: center; gap: 14px;">
+                    <span style="display: inline-flex; align-items: center; gap: 6px;">
+                        <span class="status-pill status-success" style="padding: 2px 7px; font-size: 11px;">Active</span> Can log in &amp; submit surveys
+                    </span>
+                    <span style="display: inline-flex; align-items: center; gap: 6px;">
+                        <span class="status-pill" style="padding: 2px 7px; font-size: 11px; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); color: #f87171;">Deactivated</span> Access revoked (data preserved)
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             MODAL: DEACTIVATE CANDIDATE
+        ========================================================= -->
+        <div id="deactivateCandidateModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(5px); z-index: 100000; align-items: center; justify-content: center; padding: 16px;">
+            <div style="background: #0f172a; border: 1px solid #334155; border-radius: 14px; max-width: 500px; width: 100%; padding: 26px; box-shadow: 0 20px 50px rgba(0,0,0,0.6);">
+                <div style="display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 14px;">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div style="width: 42px; height: 42px; border-radius: 10px; background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.35); display: flex; align-items: center; justify-content: center; color: #fbbf24; font-size: 18px; flex-shrink: 0;">
+                            <i class="fa-solid fa-user-lock"></i>
+                        </div>
+                        <div>
+                            <h3 style="font-size: 18px; font-weight: 700; color: #ffffff; margin: 0;">Deactivate Candidate Account?</h3>
+                            <div style="font-size: 12.5px; color: #94a3b8; margin-top: 3px;" id="deactivateTargetInfo">Candidate: --</div>
+                        </div>
+                    </div>
+                    <button onclick="closeDeactivateModal()" style="background: transparent; border: none; color: #94a3b8; font-size: 20px; cursor: pointer; line-height: 1;">&times;</button>
+                </div>
+
+                <p style="font-size: 13.5px; color: #cbd5e1; line-height: 1.6; margin-bottom: 22px; background: rgba(245, 158, 11, 0.08); border-left: 3px solid #f59e0b; padding: 12px 14px; border-radius: 6px;">
+                    This will prevent the candidate from accessing their account while preserving their training, certification, placement and outcome history.
+                </p>
+
+                <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                    <button type="button" onclick="closeDeactivateModal()" style="background: rgba(255,255,255,0.06); border: 1px solid #334155; color: #cbd5e1; padding: 9px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;">Cancel</button>
+                    <button type="button" id="confirmDeactivateBtn" onclick="executeDeactivate()" style="background: #d97706; border: none; color: #ffffff; padding: 9px 20px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                        <i class="fa-solid fa-user-slash"></i> Deactivate Account
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             MODAL: REACTIVATE CANDIDATE
+        ========================================================= -->
+        <div id="reactivateCandidateModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(5px); z-index: 100000; align-items: center; justify-content: center; padding: 16px;">
+            <div style="background: #0f172a; border: 1px solid #334155; border-radius: 14px; max-width: 500px; width: 100%; padding: 26px; box-shadow: 0 20px 50px rgba(0,0,0,0.6);">
+                <div style="display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 14px;">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div style="width: 42px; height: 42px; border-radius: 10px; background: rgba(52, 211, 153, 0.15); border: 1px solid rgba(52, 211, 153, 0.35); display: flex; align-items: center; justify-content: center; color: #34d399; font-size: 18px; flex-shrink: 0;">
+                            <i class="fa-solid fa-user-check"></i>
+                        </div>
+                        <div>
+                            <h3 style="font-size: 18px; font-weight: 700; color: #ffffff; margin: 0;">Reactivate Candidate Account?</h3>
+                            <div style="font-size: 12.5px; color: #94a3b8; margin-top: 3px;" id="reactivateTargetInfo">Candidate: --</div>
+                        </div>
+                    </div>
+                    <button onclick="closeReactivateModal()" style="background: transparent; border: none; color: #94a3b8; font-size: 20px; cursor: pointer; line-height: 1;">&times;</button>
+                </div>
+
+                <p style="font-size: 13.5px; color: #cbd5e1; line-height: 1.6; margin-bottom: 22px; background: rgba(52, 211, 153, 0.08); border-left: 3px solid #10b981; padding: 12px 14px; border-radius: 6px;">
+                    The candidate can log in again. All historical data remains unchanged.
+                </p>
+
+                <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                    <button type="button" onclick="closeReactivateModal()" style="background: rgba(255,255,255,0.06); border: 1px solid #334155; color: #cbd5e1; padding: 9px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;">Cancel</button>
+                    <button type="button" id="confirmReactivateBtn" onclick="executeReactivate()" style="background: #059669; border: none; color: #ffffff; padding: 9px 20px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                        <i class="fa-solid fa-check"></i> Reactivate Account
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             MODAL: PERMANENTLY DELETE CANDIDATE
+        ========================================================= -->
+        <div id="deleteCandidateModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(5px); z-index: 100000; align-items: center; justify-content: center; padding: 16px;">
+            <div style="background: #0f172a; border: 1px solid rgba(239, 68, 68, 0.45); border-radius: 14px; max-width: 500px; width: 100%; padding: 26px; box-shadow: 0 20px 50px rgba(0,0,0,0.7);">
+                <div style="display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 14px;">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div style="width: 42px; height: 42px; border-radius: 10px; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); display: flex; align-items: center; justify-content: center; color: #f87171; font-size: 18px; flex-shrink: 0;">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                        </div>
+                        <div>
+                            <h3 style="font-size: 18px; font-weight: 700; color: #ffffff; margin: 0;">Permanently Delete Candidate?</h3>
+                            <div style="font-size: 12.5px; color: #fca5a5; margin-top: 3px;" id="deleteTargetInfo">Candidate: --</div>
+                        </div>
+                    </div>
+                    <button onclick="closeDeleteModal()" style="background: transparent; border: none; color: #94a3b8; font-size: 20px; cursor: pointer; line-height: 1;">&times;</button>
+                </div>
+
+                <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 8px; padding: 14px; margin-bottom: 20px;">
+                    <div style="font-size: 13.5px; color: #fca5a5; font-weight: 700; display: flex; align-items: center; gap: 6px;">
+                        <i class="fa-solid fa-triangle-exclamation"></i> This action cannot be undone.
+                    </div>
+                    <div style="font-size: 12.5px; color: #cbd5e1; margin-top: 6px; line-height: 1.5;">
+                        This will permanently delete the candidate record and their login credentials from the database. If you only wish to prevent access, use <strong>Deactivate</strong> instead.
+                    </div>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                    <button type="button" onclick="closeDeleteModal()" style="background: rgba(255,255,255,0.06); border: 1px solid #334155; color: #cbd5e1; padding: 9px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;">Cancel</button>
+                    <button type="button" id="confirmDeleteBtn" onclick="executeDelete()" style="background: #dc2626; border: none; color: #ffffff; padding: 9px 20px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                        <i class="fa-solid fa-trash-can"></i> Delete Permanently
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             MODAL: VIEW CANDIDATE PROFILE & DETAILS
+        ========================================================= -->
+        <div id="viewCandidateModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(5px); z-index: 100000; align-items: center; justify-content: center; padding: 16px;">
+            <div style="background: #0f172a; border: 1px solid #334155; border-radius: 16px; max-width: 650px; width: 100%; max-height: 85vh; overflow-y: auto; padding: 26px; box-shadow: 0 20px 50px rgba(0,0,0,0.7);">
+                <div style="display: flex; align-items: flex-start; justify-content: space-between; border-bottom: 1px solid #1e293b; padding-bottom: 14px; margin-bottom: 18px;">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div id="viewModalAvatar" style="width: 46px; height: 46px; border-radius: 50%; background: linear-gradient(135deg, #38bdf8, #2563eb); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; color: #ffffff;">
+                            CA
+                        </div>
+                        <div>
+                            <h3 style="font-size: 19px; font-weight: 700; color: #ffffff; margin: 0;" id="viewModalName">Candidate Name</h3>
+                            <div style="font-size: 12.5px; color: #94a3b8; margin-top: 2px;" id="viewModalSubtitle">ID: -- &bull; Course: --</div>
+                        </div>
+                    </div>
+                    <button onclick="closeViewModal()" style="background: transparent; border: none; color: #94a3b8; font-size: 22px; cursor: pointer; line-height: 1;">&times;</button>
+                </div>
+
+                <div id="viewModalBody" style="display: flex; flex-direction: column; gap: 16px;">
+                    <!-- Filled dynamically -->
+                </div>
+
+                <div style="margin-top: 22px; display: flex; justify-content: flex-end;">
+                    <button type="button" onclick="closeViewModal()" style="background: rgba(255,255,255,0.06); border: 1px solid #334155; color: #cbd5e1; padding: 8px 20px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;">Close</button>
+                </div>
+            </div>
+        </div>
+
     </div>
 
     <script>
@@ -731,7 +920,317 @@
         }
         verifyAdminSession();
 
-        document.addEventListener('DOMContentLoaded', fetchInvestmentData);
+        
+        // =========================================================
+        // CANDIDATE ACCOUNT MANAGEMENT SCRIPT
+        // =========================================================
+        let allCandidatesData = [];
+        let currentTargetCandidateId = null;
+        let currentTargetCandidateName = null;
+
+        async function fetchCandidatesData() {
+            const tbody = document.getElementById('candidatesTableBody');
+            if (!tbody) return;
+            tbody.innerHTML = `<tr><td colspan="5" class="empty-state"><i class="fa-solid fa-spinner fa-spin fa-2x" style="color: #38bdf8; margin-bottom: 12px; display: block;"></i>Fetching candidate accounts...</td></tr>`;
+
+            const token = localStorage.getItem('adminToken') || '';
+            try {
+                const res = await fetch('/api/admin/candidates?token=' + encodeURIComponent(token), {
+                    headers: { 'x-admin-token': token }
+                });
+                const data = await res.json();
+
+                if (!res.ok || !data.success) {
+                    tbody.innerHTML = `<tr><td colspan="5" class="empty-state" style="color: #f87171;"><i class="fa-solid fa-circle-exclamation"></i> ${data.detail || "Unable to load candidates."}</td></tr>`;
+                    return;
+                }
+
+                allCandidatesData = data.candidates || [];
+                renderCandidatesTable(allCandidatesData);
+            } catch (err) {
+                console.error("Failed to load candidates:", err);
+                tbody.innerHTML = `<tr><td colspan="5" class="empty-state" style="color: #f87171;"><i class="fa-solid fa-triangle-exclamation"></i> Network error loading candidate accounts.</td></tr>`;
+            }
+        }
+
+        function renderCandidatesTable(candidates) {
+            const tbody = document.getElementById('candidatesTableBody');
+            const summaryElem = document.getElementById('candidateCountSummary');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+
+            if (summaryElem) {
+                summaryElem.textContent = `Showing ${candidates.length} candidate account${candidates.length === 1 ? '' : 's'}`;
+            }
+
+            if (candidates.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No matching candidate accounts found.</td></tr>`;
+                return;
+            }
+
+            candidates.forEach(cand => {
+                const tr = document.createElement('tr');
+                const isDeactivated = (cand.account_status || 'active').toLowerCase() === 'deactivated';
+                const statusBadge = isDeactivated 
+                    ? `<span class="status-pill" style="padding: 3px 10px; font-size: 11.5px; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); color: #f87171; font-weight: 700;"><i class="fa-solid fa-ban"></i> Deactivated</span>`
+                    : `<span class="status-pill status-success" style="padding: 3px 10px; font-size: 11.5px;"><i class="fa-solid fa-circle-check"></i> Active</span>`;
+
+                const cid = escapeHtml(cand.candidate_id || cand._id);
+                const cname = escapeHtml(cand.name);
+                const ccourse = escapeHtml(cand.course || 'General Skilling');
+
+                const actionDeactOrReact = isDeactivated
+                    ? `<button onclick="openReactivateModal('${cid}', '${cname.replace(/'/g, "\\'")}')" style="background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.35); color: #34d399; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: all 0.2s;" title="Reactivate candidate login access"><i class="fa-solid fa-unlock"></i> Reactivate</button>`
+                    : `<button onclick="openDeactivateModal('${cid}', '${cname.replace(/'/g, "\\'")}')" style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); color: #fbbf24; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: all 0.2s;" title="Deactivate candidate login access"><i class="fa-solid fa-user-lock"></i> Deactivate</button>`;
+
+                tr.innerHTML = `
+                    <td style="font-family: monospace; font-size: 13px; color: #38bdf8; font-weight: 600;">${cid}</td>
+                    <td style="font-weight: 700; color: #ffffff;">
+                        ${cname}
+                        ${cand.email ? `<div style="font-size: 11.5px; color: #94a3b8; font-weight: normal; margin-top: 2px;">${escapeHtml(cand.email)}</div>` : ''}
+                    </td>
+                    <td style="color: #cbd5e1;">${ccourse}</td>
+                    <td style="text-align: center;">${statusBadge}</td>
+                    <td style="text-align: center;">
+                        <div style="display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;">
+                            <button onclick="openViewModal('${cid}')" style="background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); color: #38bdf8; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: all 0.2s;" title="View candidate profile and history">
+                                <i class="fa-solid fa-eye"></i> View
+                            </button>
+                            ${actionDeactOrReact}
+                            <button onclick="openDeleteModal('${cid}', '${cname.replace(/'/g, "\\'")}')" style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25); color: #f87171; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: all 0.2s;" title="Permanently delete candidate record">
+                                <i class="fa-solid fa-trash"></i> Delete
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function filterCandidatesTable() {
+            const q = (document.getElementById('candSearchInput').value || '').toLowerCase().trim();
+            if (!q) {
+                renderCandidatesTable(allCandidatesData);
+                return;
+            }
+            const filtered = allCandidatesData.filter(c => {
+                const name = (c.name || '').toLowerCase();
+                const id = (c.candidate_id || c._id || '').toLowerCase();
+                const course = (c.course || '').toLowerCase();
+                const email = (c.email || '').toLowerCase();
+                const status = (c.account_status || 'active').toLowerCase();
+                return name.includes(q) || id.includes(q) || course.includes(q) || email.includes(q) || status.includes(q);
+            });
+            renderCandidatesTable(filtered);
+        }
+
+        // VIEW CANDIDATE MODAL
+        async function openViewModal(cid) {
+            const token = localStorage.getItem('adminToken') || '';
+            const modal = document.getElementById('viewCandidateModal');
+            const body = document.getElementById('viewModalBody');
+            modal.style.display = 'flex';
+            body.innerHTML = `<div style="text-align:center; padding: 30px; color:#38bdf8;"><i class="fa-solid fa-spinner fa-spin fa-2x"></i><div style="margin-top:10px; color:#94a3b8;">Loading candidate records...</div></div>`;
+
+            try {
+                const res = await fetch('/api/admin/candidates/' + encodeURIComponent(cid) + '?token=' + encodeURIComponent(token), {
+                    headers: { 'x-admin-token': token }
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    body.innerHTML = `<div style="color:#f87171; text-align:center; padding:20px;">${data.detail || "Error loading candidate details."}</div>`;
+                    return;
+                }
+                const c = data.candidate;
+                const initials = (c.name || 'CA').split(' ').map(n=>n[0]).join('').slice(0, 2).toUpperCase();
+                document.getElementById('viewModalAvatar').textContent = initials;
+                document.getElementById('viewModalName').textContent = c.name || 'Unknown Candidate';
+                document.getElementById('viewModalSubtitle').textContent = `ID: ${c.candidate_id || c._id} • ${c.course || 'Skilling'}`;
+
+                const isDeact = (c.account_status || 'active').toLowerCase() === 'deactivated';
+                const statusHtml = isDeact 
+                    ? `<span style="color:#f87171; font-weight:700;"><i class="fa-solid fa-ban"></i> Deactivated</span>`
+                    : `<span style="color:#34d399; font-weight:700;"><i class="fa-solid fa-circle-check"></i> Active</span>`;
+
+                body.innerHTML = `
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; background: rgba(30, 41, 59, 0.6); padding: 18px; border-radius: 10px; border: 1px solid #1e293b; font-size: 13px;">
+                        <div><strong style="color:#94a3b8;">Candidate ID:</strong> <span style="color:#ffffff; font-family:monospace;">${escapeHtml(c.candidate_id || c._id)}</span></div>
+                        <div><strong style="color:#94a3b8;">Account Status:</strong> ${statusHtml}</div>
+                        <div><strong style="color:#94a3b8;">Email:</strong> <span style="color:#ffffff;">${escapeHtml(c.email || 'N/A')}</span></div>
+                        <div><strong style="color:#94a3b8;">College/Institute:</strong> <span style="color:#ffffff;">${escapeHtml(c.college || 'N/A')}</span></div>
+                        <div><strong style="color:#94a3b8;">Course Enrolled:</strong> <span style="color:#ffffff;">${escapeHtml(c.course || c.enrolled_course || 'N/A')}</span></div>
+                        <div><strong style="color:#94a3b8;">Training Status:</strong> <span style="color:#38bdf8;">${escapeHtml(c.training_status || 'Enrolled')}</span></div>
+                        <div><strong style="color:#94a3b8;">Company / Employer:</strong> <span style="color:#ffffff;">${escapeHtml(c.company || 'Seeking Job')}</span></div>
+                        <div><strong style="color:#94a3b8;">Monthly Salary:</strong> <span style="color:#34d399;">₹${Number(c.salary || c.monthly_salary || 0).toLocaleString('en-IN')}</span></div>
+                    </div>
+
+                    <div>
+                        <h4 style="font-size: 14px; color: #ffffff; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
+                            <i class="fa-solid fa-calendar-check" style="color: #38bdf8;"></i> Verified Periodic Check-in History (${(c.checkins || []).length})
+                        </h4>
+                        ${(c.checkins && c.checkins.length > 0) ? `
+                            <div style="max-height: 180px; overflow-y: auto; border: 1px solid #1e293b; border-radius: 8px;">
+                                <table style="width: 100%; font-size: 12px; border-collapse: collapse;">
+                                    <thead style="background: #1e293b; color: #94a3b8;">
+                                        <tr>
+                                            <th style="padding: 8px 10px; text-align: left;">Milestone</th>
+                                            <th style="padding: 8px 10px; text-align: left;">Status</th>
+                                            <th style="padding: 8px 10px; text-align: left;">Company</th>
+                                            <th style="padding: 8px 10px; text-align: left;">Date</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        ${c.checkins.map(ck => `
+                                            <tr style="border-bottom: 1px solid #1e293b;">
+                                                <td style="padding: 8px 10px; color: #38bdf8; font-weight: 600;">${escapeHtml(ck.milestone || 'Check-in')}</td>
+                                                <td style="padding: 8px 10px; color: #34d399;">${escapeHtml(ck.employment_status || 'Employed')}</td>
+                                                <td style="padding: 8px 10px; color: #cbd5e1;">${escapeHtml(ck.current_company || c.company || 'N/A')}</td>
+                                                <td style="padding: 8px 10px; color: #94a3b8;">${ck.submission_date ? ck.submission_date.slice(0, 10) : 'Recorded'}</td>
+                                            </tr>
+                                        `).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                        ` : `
+                            <div style="padding: 14px; text-align: center; color: #94a3b8; background: rgba(255,255,255,0.02); border: 1px dashed #334155; border-radius: 8px; font-size: 12.5px;">
+                                No periodic check-in survey submissions recorded yet.
+                            </div>
+                        `}
+                    </div>
+                `;
+            } catch (err) {
+                console.error("View modal error:", err);
+                body.innerHTML = `<div style="color:#f87171; text-align:center; padding:20px;">Network error loading candidate profile.</div>`;
+            }
+        }
+        function closeViewModal() {
+            document.getElementById('viewCandidateModal').style.display = 'none';
+        }
+
+        // DEACTIVATE ACTION
+        function openDeactivateModal(cid, cname) {
+            currentTargetCandidateId = cid;
+            currentTargetCandidateName = cname;
+            document.getElementById('deactivateTargetInfo').textContent = `Candidate: ${cname} (${cid})`;
+            document.getElementById('deactivateCandidateModal').style.display = 'flex';
+        }
+        function closeDeactivateModal() {
+            document.getElementById('deactivateCandidateModal').style.display = 'none';
+            currentTargetCandidateId = null;
+        }
+        async function executeDeactivate() {
+            if (!currentTargetCandidateId) return;
+            const btn = document.getElementById('confirmDeactivateBtn');
+            const origText = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Deactivating...`;
+
+            const token = localStorage.getItem('adminToken') || '';
+            try {
+                const res = await fetch('/api/admin/candidates/' + encodeURIComponent(currentTargetCandidateId) + '/deactivate?token=' + encodeURIComponent(token), {
+                    method: 'POST',
+                    headers: { 'x-admin-token': token }
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    closeDeactivateModal();
+                    await fetchCandidatesData();
+                } else {
+                    alert("⚠️ Error deactivating account: " + (data.detail || "Server error"));
+                }
+            } catch (err) {
+                console.error("Deactivate error:", err);
+                alert("Connection error deactivating account.");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = origText;
+            }
+        }
+
+        // REACTIVATE ACTION
+        function openReactivateModal(cid, cname) {
+            currentTargetCandidateId = cid;
+            currentTargetCandidateName = cname;
+            document.getElementById('reactivateTargetInfo').textContent = `Candidate: ${cname} (${cid})`;
+            document.getElementById('reactivateCandidateModal').style.display = 'flex';
+        }
+        function closeReactivateModal() {
+            document.getElementById('reactivateCandidateModal').style.display = 'none';
+            currentTargetCandidateId = null;
+        }
+        async function executeReactivate() {
+            if (!currentTargetCandidateId) return;
+            const btn = document.getElementById('confirmReactivateBtn');
+            const origText = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Reactivating...`;
+
+            const token = localStorage.getItem('adminToken') || '';
+            try {
+                const res = await fetch('/api/admin/candidates/' + encodeURIComponent(currentTargetCandidateId) + '/reactivate?token=' + encodeURIComponent(token), {
+                    method: 'POST',
+                    headers: { 'x-admin-token': token }
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    closeReactivateModal();
+                    await fetchCandidatesData();
+                } else {
+                    alert("⚠️ Error reactivating account: " + (data.detail || "Server error"));
+                }
+            } catch (err) {
+                console.error("Reactivate error:", err);
+                alert("Connection error reactivating account.");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = origText;
+            }
+        }
+
+        // PERMANENT DELETE ACTION
+        function openDeleteModal(cid, cname) {
+            currentTargetCandidateId = cid;
+            currentTargetCandidateName = cname;
+            document.getElementById('deleteTargetInfo').textContent = `Candidate: ${cname} (${cid})`;
+            document.getElementById('deleteCandidateModal').style.display = 'flex';
+        }
+        function closeDeleteModal() {
+            document.getElementById('deleteCandidateModal').style.display = 'none';
+            currentTargetCandidateId = null;
+        }
+        async function executeDelete() {
+            if (!currentTargetCandidateId) return;
+            const btn = document.getElementById('confirmDeleteBtn');
+            const origText = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Deleting...`;
+
+            const token = localStorage.getItem('adminToken') || '';
+            try {
+                const res = await fetch('/api/admin/candidates/' + encodeURIComponent(currentTargetCandidateId) + '?token=' + encodeURIComponent(token), {
+                    method: 'DELETE',
+                    headers: { 'x-admin-token': token }
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    closeDeleteModal();
+                    await fetchCandidatesData();
+                } else {
+                    alert("⚠️ Error deleting candidate: " + (data.detail || "Server error"));
+                }
+            } catch (err) {
+                console.error("Delete error:", err);
+                alert("Connection error deleting candidate.");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = origText;
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchInvestmentData();
+            fetchCandidatesData();
+        });
     </script>
 </body>
 </html>
