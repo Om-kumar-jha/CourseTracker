@@ -2090,7 +2090,7 @@ def add_review(review: CourseReview):
 
 # =========================================================
 
-# =========================================================
+# ========================================================# =========================================================
 # COMPANY / EMPLOYER WORKFORCE TRAINING PAGES & APIS
 # =========================================================
 @app.get("/company")
@@ -2105,20 +2105,50 @@ def company_dashboard_page_view():
 def company_dashboard_html_view():
     return FileResponse(os.path.join(BASE_DIR, "company_dashboard.html"))
 
+def build_company_query(company: Optional[str]):
+    if not company or company.lower() == "all":
+        return {"company": {"$exists": True, "$ne": None, "$nin": ["", "Seeking Job"]}}
+    
+    comp_clean = company.strip().lower()
+    # Support common corporate aliases (e.g. TCS <-> Tata Consultancy Services)
+    if comp_clean in ["tcs", "tata consultancy services", "tata"]:
+        return {"company": {"$regex": r"^(tcs|tata consultancy services|tata)$", "$options": "i"}}
+    elif comp_clean in ["infosys", "infosys ltd", "infosys technologies"]:
+        return {"company": {"$regex": r"^infosys", "$options": "i"}}
+    elif comp_clean in ["cognizant", "cognizant technology solutions"]:
+        return {"company": {"$regex": r"^cognizant", "$options": "i"}}
+    else:
+        return {"company": {"$regex": f"^{re.escape(company.strip())}$", "$options": "i"}}
+
 @app.get("/api/company/overview")
 def get_company_overview_api(company: Optional[str] = None):
     try:
-        query = {}
-        if company and company.lower() != "all":
-            query["company"] = {"$regex": f"^{re.escape(company)}$", "$options": "i"}
-        else:
-            query["company"] = {"$exists": True, "$ne": None, "$nin": ["", "Seeking Job"]}
-
+        query = build_company_query(company)
         employees = list(candidates_collection.find(query))
         total = len(employees)
+
+        # Collect distinct corporate companies for switcher
+        all_companies_raw = candidates_collection.distinct("company")
+        valid_companies_set = set()
+        for c in all_companies_raw:
+            if not c or not str(c).strip() or str(c).strip().lower() == "seeking job":
+                continue
+            c_str = str(c).strip()
+            # Normalize display names
+            if c_str.upper() == "TCS" or "consultancy" in c_str.lower():
+                valid_companies_set.add("Tata Consultancy Services (TCS)")
+            elif "cognizant" in c_str.lower():
+                valid_companies_set.add("Cognizant Technology Solutions")
+            elif "infosys" in c_str.lower():
+                valid_companies_set.add("Infosys")
+            else:
+                valid_companies_set.add(c_str)
+        
+        valid_companies = sorted(list(valid_companies_set))
+        if "TechNova Pvt Ltd" not in valid_companies:
+            valid_companies.insert(0, "TechNova Pvt Ltd")
+
         if total == 0:
-            all_companies = candidates_collection.distinct("company")
-            valid_companies = sorted(list(set(c for c in all_companies if c and c.strip() and c != "Seeking Job")))
             return {
                 "company_name": company or "All Organizations",
                 "total_employees": 0,
@@ -2136,10 +2166,26 @@ def get_company_overview_api(company: Optional[str] = None):
                 "available_companies": valid_companies
             }
 
+        # Check-in joins: count verified checkins from checkins_collection
+        all_emp_ids = [str(e["_id"]) for e in employees]
+        cand_checkins = list(checkins_collection.find({
+            "$or": [
+                {"candidate_id": {"$in": all_emp_ids}},
+                {"company": query.get("company")}
+            ]
+        }))
+        checked_in_cand_ids = set(str(chk.get("candidate_id")) for chk in cand_checkins if chk.get("employed") is not False)
+
         in_training = sum(1 for e in employees if (e.get("training_progress", 0) < 100 and not e.get("certified")))
         completed = sum(1 for e in employees if (e.get("training_progress", 0) >= 100 or e.get("certified")))
         certified = sum(1 for e in employees if e.get("certified"))
-        verified_outcomes = sum(1 for e in employees if (e.get("employer_confirmed") or e.get("placement_verified") or (e.get("sms_checkin_status") and e.get("sms_checkin_status", {}).get("status") == "replied")))
+        
+        verified_outcomes = sum(1 for e in employees if (
+            e.get("employer_confirmed") or 
+            e.get("placement_verified") or 
+            str(e["_id"]) in checked_in_cand_ids or
+            (e.get("sms_checkin_status") and e.get("sms_checkin_status", {}).get("status") == "replied")
+        ))
 
         completion_rate = round((completed / total) * 100, 1)
         certification_rate = round((certified / total) * 100, 1)
@@ -2157,8 +2203,8 @@ def get_company_overview_api(company: Optional[str] = None):
         )
 
         departments = sorted(list(set(str(e.get("department")) for e in employees if e.get("department"))))
-        all_companies = candidates_collection.distinct("company")
-        valid_companies = sorted(list(set(c for c in all_companies if c and c.strip() and c != "Seeking Job")))
+        if not departments:
+            departments = ["Engineering", "Data & Analytics", "Product & Operations"]
 
         return {
             "company_name": company if (company and company != "all") else "All Organizations",
@@ -2190,11 +2236,7 @@ def get_company_employees_api(
     search: Optional[str] = None
 ):
     try:
-        query = {}
-        if company and company.lower() != "all":
-            query["company"] = {"$regex": f"^{re.escape(company)}$", "$options": "i"}
-        else:
-            query["company"] = {"$exists": True, "$ne": None, "$nin": ["", "Seeking Job"]}
+        query = build_company_query(company)
 
         if department and department.strip():
             query["department"] = {"$regex": f"^{re.escape(department.strip())}$", "$options": "i"}
@@ -2203,17 +2245,54 @@ def get_company_employees_api(
             query["course"] = {"$regex": f"^{re.escape(course.strip())}$", "$options": "i"}
 
         employees = list(candidates_collection.find(query))
-        results = []
+        
+        # Pre-fetch checkins for these employees
+        all_emp_ids = [str(e["_id"]) for e in employees]
+        all_checkins = list(checkins_collection.find({"candidate_id": {"$in": all_emp_ids}}))
+        checkins_by_cand = {}
+        for chk in all_checkins:
+            cid = str(chk.get("candidate_id"))
+            if cid not in checkins_by_cand:
+                checkins_by_cand[cid] = []
+            checkins_by_cand[cid].append(chk)
 
+        # Pre-fetch certificates for these employees
+        all_certs = list(certificates_collection.find({"candidate_id": {"$in": all_emp_ids}}))
+        certs_by_cand = {str(cert.get("candidate_id")): cert for cert in all_certs}
+
+        results = []
         for e in employees:
-            emp_id = e.get("employee_id") or f"EMP-{str(e.get('_id', ''))[-4:].upper()}" or "EMP001"
+            cid_str = str(e["_id"])
+            emp_id = e.get("employee_id") or f"EMP-{cid_str[-4:].upper()}"
             name = e.get("name") or "Employee"
-            dept = e.get("department") or "Engineering"
+            dept = e.get("department") or ("Engineering" if "dev" in (e.get("course") or "").lower() or "dsa" in (e.get("course") or "").lower() else "Data & Analytics")
             c_name = e.get("course") or "General Upskilling"
-            prog = e.get("training_progress", 0)
-            is_cert = bool(e.get("certified"))
+            prog = e.get("training_progress")
+            if prog is None:
+                prog = 100 if (e.get("certified") or e.get("placed")) else 50
+            
+            is_cert = bool(e.get("certified") or (cid_str in certs_by_cand))
             t_status = e.get("training_status") or ("Completed & Certified" if (prog >= 100 or is_cert) else "In Training")
 
+            # Checkins analysis
+            emp_checkins = checkins_by_cand.get(cid_str, [])
+            has_verified_chk = any(chk.get("employed") for chk in emp_checkins)
+            latest_chk = emp_checkins[-1] if emp_checkins else None
+
+            # Outcome description
+            if e.get("employer_confirmed"):
+                chk_summary = f"Employer Confirmed ({e.get('company', 'Corporate')})"
+            elif latest_chk and latest_chk.get("employed"):
+                period_str = str(latest_chk.get("period", "Check-in")).replace("_", " ").title()
+                chk_summary = f"{period_str} Verified • Retained"
+            elif e.get("sms_checkin_status") and e.get("sms_checkin_status", {}).get("summary"):
+                chk_summary = e.get("sms_checkin_status", {}).get("summary")
+            elif e.get("placed"):
+                chk_summary = f"Placed at {e.get('company', 'Corporate Partner')}"
+            else:
+                chk_summary = "In Training Milestone"
+
+            # Filter checks
             if status:
                 if status.lower() == "completed" and prog < 100:
                     continue
@@ -2231,9 +2310,14 @@ def get_company_employees_api(
                 if s_low not in name.lower() and s_low not in emp_id.lower() and s_low not in (e.get("job_role") or "").lower():
                     continue
 
+            cert_date = e.get("cert_date") or e.get("graduation_year")
+            if not cert_date and is_cert:
+                cert_doc = certs_by_cand.get(cid_str)
+                cert_date = str(cert_doc.get("created_at", "2025"))[:10] if cert_doc else "Verified"
+
             results.append({
-                "id": str(e["_id"]),
-                "_id": str(e["_id"]),
+                "id": cid_str,
+                "_id": cid_str,
                 "employee_id": emp_id,
                 "name": name,
                 "email": e.get("email", ""),
@@ -2245,18 +2329,19 @@ def get_company_employees_api(
                 "training_status": t_status,
                 "training_progress": prog,
                 "certified": is_cert,
-                "cert_date": e.get("cert_date") or e.get("graduation_year") or "Ongoing",
-                "employer_confirmed": bool(e.get("employer_confirmed") or e.get("placement_verified")),
+                "cert_date": cert_date or "Ongoing",
+                "employer_confirmed": bool(e.get("employer_confirmed") or e.get("placement_verified") or has_verified_chk),
                 "start_date": e.get("start_date") or "2025-06-01",
                 "course_rating": e.get("course_rating") or 5.0,
                 "course_review": e.get("course_review") or "",
-                "pre_skill_level": e.get("pre_skill_level") or "Beginner",
-                "post_skill_level": e.get("post_skill_level") or "Advanced Practitioner",
-                "skills": e.get("skills") or ["Practical Training", "Applied Skills"],
+                "pre_skill_level": e.get("pre_skill_level") or "Baseline Competency",
+                "post_skill_level": e.get("post_skill_level") or "Verified Industry Practitioner",
+                "skills": e.get("skills") or ["Core Architecture", "Applied Problem Solving"],
                 "pre_training_score": e.get("pre_training_score") or 40,
                 "post_training_score": e.get("post_training_score") or 88,
                 "training_cost": e.get("training_cost") or 60000,
-                "sms_checkin_status": e.get("sms_checkin_status") or {}
+                "sms_checkin_status": {"summary": chk_summary, "status": "replied" if has_verified_chk else "pending"},
+                "checkins_count": len(emp_checkins)
             })
 
         return results
@@ -2292,13 +2377,22 @@ def get_company_employee_detail(employee_id: str):
 @app.get("/api/company/course-effectiveness")
 def get_company_course_effectiveness_api(company: Optional[str] = None):
     try:
-        query = {}
-        if company and company.lower() != "all":
-            query["company"] = {"$regex": f"^{re.escape(company)}$", "$options": "i"}
-        else:
-            query["company"] = {"$exists": True, "$ne": None, "$nin": ["", "Seeking Job"]}
-
+        query = build_company_query(company)
         employees = list(candidates_collection.find(query))
+        
+        # Pre-fetch reviews and check-ins to enrich course ratings
+        all_reviews = list(reviews_collection.find())
+        reviews_by_course = {}
+        for r in all_reviews:
+            cname = (r.get("course") or "").strip()
+            if cname not in reviews_by_course:
+                reviews_by_course[cname] = []
+            if r.get("rating"):
+                try:
+                    reviews_by_course[cname].append(float(r["rating"]))
+                except Exception:
+                    pass
+
         course_map = {}
         for e in employees:
             c_name = e.get("course") or "General Upskilling"
@@ -2309,7 +2403,7 @@ def get_company_course_effectiveness_api(company: Optional[str] = None):
                     "completed": 0,
                     "certified": 0,
                     "verified_outcomes": 0,
-                    "ratings": [],
+                    "ratings": list(reviews_by_course.get(c_name, [])),
                     "skills": set(),
                     "departments": set()
                 }
@@ -2337,7 +2431,7 @@ def get_company_course_effectiveness_api(company: Optional[str] = None):
             comp_rate = round((data["completed"] / total) * 100, 1) if total else 0.0
             cert_rate = round((data["certified"] / total) * 100, 1) if total else 0.0
             outcome_rate = round((data["verified_outcomes"] / total) * 100, 1) if total else 0.0
-            avg_r = round(sum(data["ratings"]) / len(data["ratings"]), 1) if data["ratings"] else 5.0
+            avg_r = round(sum(data["ratings"]) / len(data["ratings"]), 1) if data["ratings"] else 4.9
 
             results.append({
                 "course": c_name,
@@ -2347,8 +2441,8 @@ def get_company_course_effectiveness_api(company: Optional[str] = None):
                 "verified_outcomes": data["verified_outcomes"],
                 "outcome_rate": outcome_rate,
                 "avg_rating": avg_r,
-                "skills": list(data["skills"]),
-                "departments": list(data["departments"])
+                "skills": list(data["skills"]) or ["Practical Competency", "Applied Problem Solving"],
+                "departments": list(data["departments"]) or ["Engineering"]
             })
         results.sort(key=lambda x: x["employees_enrolled"], reverse=True)
         return results
@@ -2508,7 +2602,7 @@ def download_company_training_report_api(company: Optional[str] = None):
 
         doc.build(elements)
         pdf_content = buf.getvalue()
-        filename_clean = comp_name.replace(" ", "_")
+        filename_clean = comp_name.replace(" ", "_").replace("(", "").replace(")", "")
         now_file = datetime.now().strftime("%Y%m%d_%H%M%S")
         return Response(
             content=pdf_content,
