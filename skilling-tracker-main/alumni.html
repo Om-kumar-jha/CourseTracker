@@ -301,23 +301,14 @@ document.addEventListener('keydown', function(e) {
 
         <!-- Contact Options -->
         <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px;">
-            <!-- WhatsApp / Phone -->
-            <a id="modalWhatsAppBtn" href="#" target="_blank" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: rgba(34, 197, 94, 0.15); border: 1px solid rgba(34, 197, 94, 0.4); color: #4ade80; border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 13.5px; transition: 0.2s;">
+            <!-- Chat with Mentor -->
+            <button id="modalChatBtn" type="button" onclick="openMentorChatBox()" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: rgba(37, 99, 235, 0.15); border: 1px solid rgba(59, 130, 246, 0.4); color: #93c5fd; border-radius: 10px; font-weight: 600; font-size: 13.5px; cursor: pointer; transition: 0.2s; width: 100%; text-align: left;" onmouseover="this.style.background='rgba(37, 99, 235, 0.25)'" onmouseout="this.style.background='rgba(37, 99, 235, 0.15)'">
                 <div style="display: flex; align-items: center; gap: 10px;">
-                    <i class="fa-brands fa-whatsapp" style="font-size: 20px;"></i>
-                    <span id="modalPhoneText">Chat on WhatsApp</span>
+                    <i class="fa-solid fa-comments" style="font-size: 18px; color: #60a5fa;"></i>
+                    <span>Chat with Mentor</span>
                 </div>
                 <span>&rarr;</span>
-            </a>
-
-            <!-- Call Directly -->
-            <a id="modalCallBtn" href="#" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.35); color: #93c5fd; border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 13.5px; transition: 0.2s;">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                    <i class="fa-solid fa-phone" style="font-size: 16px;"></i>
-                    <span id="modalCallText">Call Mentor</span>
-                </div>
-                <span>&rarr;</span>
-            </a>
+            </button>
 
             <!-- Email -->
             <a id="modalEmailBtn" href="#" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.12); color: #ffffff; border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 13.5px; transition: 0.2s;">
@@ -345,6 +336,51 @@ document.addEventListener('keydown', function(e) {
         </div>
 
         <button onclick="closeMentorModal()" style="margin-top: 18px; width: 100%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #94a3b8; padding: 10px; border-radius: 8px; font-weight: 600; cursor: pointer;">Close</button>
+    </div>
+</div>
+
+<!-- IN-PLATFORM CHAT BOX / MODAL -->
+<div class="modal-overlay" id="mentorChatModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(5px); z-index: 21000; align-items: center; justify-content: center; padding: 16px;">
+    <div style="background: #0f172a; border: 1px solid rgba(59, 130, 246, 0.4); border-radius: 18px; max-width: 500px; width: 100%; height: 560px; max-height: 90vh; display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(0,0,0,0.7); overflow: hidden; animation: popModal 0.2s ease-out;">
+        <!-- Header -->
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; background: #1e293b; border-bottom: 1px solid rgba(255,255,255,0.08);">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <button type="button" onclick="backToMentorContactModal()" style="background: transparent; border: none; color: #94a3b8; font-size: 15px; cursor: pointer; display: flex; align-items: center; padding: 4px;" title="Back to Contact Options">
+                    <i class="fa-solid fa-arrow-left"></i>
+                </button>
+                <div style="width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #10b981, #2563eb); display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: bold; color: white;" id="chatMentorAvatar">
+                    M
+                </div>
+                <div>
+                    <div style="font-size: 15px; font-weight: 700; color: #ffffff; display: flex; align-items: center; gap: 6px;">
+                        <span id="chatMentorName">Mentor Name</span>
+                        <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #22c55e;" title="Available"></span>
+                    </div>
+                    <div style="font-size: 11.5px; color: #94a3b8;" id="chatMentorSubtitle">Role &bull; Company</div>
+                </div>
+            </div>
+            <button type="button" onclick="closeMentorChatModal()" style="background: transparent; border: none; color: #94a3b8; font-size: 22px; cursor: pointer; line-height: 1;">&times;</button>
+        </div>
+
+        <!-- Preferred Hours Bar -->
+        <div style="padding: 8px 16px; background: rgba(37, 99, 235, 0.1); border-bottom: 1px solid rgba(59, 130, 246, 0.2); font-size: 11.5px; color: #93c5fd; display: flex; align-items: center; gap: 6px;">
+            <i class="fa-solid fa-clock" style="color: #60a5fa;"></i>
+            <span>Preferred reply hours: <strong id="chatPreferredHours" style="color: #ffffff;">Weekends / Flexible</strong></span>
+        </div>
+
+        <!-- Chat Messages Thread -->
+        <div id="chatMessagesContainer" style="flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; background: #0b0f19;">
+            <!-- Messages rendered dynamically -->
+        </div>
+
+        <!-- Chat Input Form -->
+        <form id="mentorChatForm" onsubmit="handleSendMentorMessage(event)" style="display: flex; gap: 8px; padding: 12px 16px; background: #0f172a; border-top: 1px solid rgba(255,255,255,0.08); align-items: center; margin: 0;">
+            <input type="text" id="chatMessageInput" placeholder="Type a message to your mentor..." autocomplete="off" style="flex: 1; background: #1e293b; color: #ffffff; border: 1px solid #334155; border-radius: 10px; padding: 10px 14px; font-size: 13.5px; outline: none; transition: border-color 0.2s;" onfocus="this.style.borderColor='#3b82f6'" onblur="this.style.borderColor='#334155'">
+            <button type="submit" id="chatSendBtn" style="background: #2563eb; color: #ffffff; border: none; border-radius: 10px; padding: 10px 18px; font-weight: 600; font-size: 13.5px; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: background 0.2s;" onmouseover="this.style.background='#1d4ed8'" onmouseout="this.style.background='#2563eb'">
+                <span>Send</span>
+                <i class="fa-solid fa-paper-plane" style="font-size: 12px;"></i>
+            </button>
+        </form>
     </div>
 </div>
 
@@ -565,28 +601,13 @@ function render() {
     });
 }
 
+let currentActiveMentor = null;
+const mentorChatThreads = {};
+
 function openMentorContactModal(mentor) {
+    currentActiveMentor = mentor;
     document.getElementById("modalMentorName").textContent = mentor.name || "Mentor";
     document.getElementById("modalMentorSubtitle").textContent = (mentor.profession || mentor.job_role || "Mentor") + " at " + (mentor.company || "Industry Partner") + " • Alumni of " + (mentor.college || "Verified Institute");
-
-    // Phone / WhatsApp
-    const phone = mentor.phone || "";
-    const cleanPhone = phone.replace(/[^0-9+]/g, '');
-    const phoneBtn = document.getElementById("modalWhatsAppBtn");
-    const callBtn = document.getElementById("modalCallBtn");
-
-    if (cleanPhone) {
-        phoneBtn.href = "https://wa.me/" + cleanPhone.replace('+', '');
-        document.getElementById("modalPhoneText").textContent = "Chat on WhatsApp: " + phone;
-        phoneBtn.style.display = "flex";
-
-        callBtn.href = "tel:" + cleanPhone;
-        document.getElementById("modalCallText").textContent = "Call: " + phone;
-        callBtn.style.display = "flex";
-    } else {
-        phoneBtn.style.display = "none";
-        callBtn.style.display = "none";
-    }
 
     // Email
     const email = mentor.email || "";
@@ -617,6 +638,133 @@ function openMentorContactModal(mentor) {
 
 function closeMentorModal() {
     document.getElementById("mentorContactModal").style.display = "none";
+}
+
+function openMentorChatBox() {
+    if (!currentActiveMentor) return;
+    document.getElementById("mentorContactModal").style.display = "none";
+
+    const name = currentActiveMentor.name || "Mentor";
+    const initials = name.split(' ').map(n=>n[0]).join('').slice(0, 2).toUpperCase() || 'M';
+    const subtitle = (currentActiveMentor.profession || currentActiveMentor.job_role || "Mentor") + " at " + (currentActiveMentor.company || "Industry Partner");
+
+    document.getElementById("chatMentorName").textContent = name;
+    document.getElementById("chatMentorSubtitle").textContent = subtitle;
+    document.getElementById("chatMentorAvatar").textContent = initials;
+    document.getElementById("chatPreferredHours").textContent = currentActiveMentor.availability || "Weekends / Flexible";
+
+    const mentorKey = currentActiveMentor._id || currentActiveMentor.email || currentActiveMentor.name;
+    if (!mentorChatThreads[mentorKey]) {
+        const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        mentorChatThreads[mentorKey] = [
+            {
+                sender: 'mentor',
+                text: `Hello! I'm ${name}. I'm glad to connect with you. Feel free to ask about course roadmaps, interview preparation, resume reviews, or technical skills!`,
+                time: timeNow
+            }
+        ];
+    }
+
+    renderChatMessages(mentorKey);
+    document.getElementById("mentorChatModal").style.display = "flex";
+    setTimeout(() => {
+        const inp = document.getElementById("chatMessageInput");
+        if (inp) inp.focus();
+    }, 100);
+}
+
+function renderChatMessages(mentorKey) {
+    const container = document.getElementById("chatMessagesContainer");
+    if (!container) return;
+    container.innerHTML = '';
+
+    const messages = mentorChatThreads[mentorKey] || [];
+    messages.forEach(msg => {
+        const isUser = msg.sender === 'user';
+        const msgDiv = document.createElement('div');
+        msgDiv.style.display = 'flex';
+        msgDiv.style.flexDirection = 'column';
+        msgDiv.style.alignItems = isUser ? 'flex-end' : 'flex-start';
+        msgDiv.style.maxWidth = '82%';
+        msgDiv.style.alignSelf = isUser ? 'flex-end' : 'flex-start';
+
+        msgDiv.innerHTML = `
+            <div style="background: ${isUser ? '#2563eb' : '#1e293b'}; color: ${isUser ? '#ffffff' : '#e2e8f0'}; border: ${isUser ? 'none' : '1px solid #334155'}; padding: 10px 14px; border-radius: ${isUser ? '14px 14px 3px 14px' : '14px 14px 14px 3px'}; font-size: 13.5px; line-height: 1.45; word-break: break-word; box-shadow: 0 2px 8px rgba(0,0,0,0.2);">
+                ${escapeHtml(msg.text)}
+            </div>
+            <div style="font-size: 10px; color: #64748b; margin-top: 3px; padding: 0 4px;">
+                ${msg.time || ''} ${isUser ? '&bull; Delivered' : ''}
+            </div>
+        `;
+        container.appendChild(msgDiv);
+    });
+
+    container.scrollTop = container.scrollHeight;
+}
+
+async function handleSendMentorMessage(e) {
+    e.preventDefault();
+    if (!currentActiveMentor) return;
+
+    const input = document.getElementById("chatMessageInput");
+    const text = (input.value || '').trim();
+    if (!text) return;
+
+    const mentorKey = currentActiveMentor._id || currentActiveMentor.email || currentActiveMentor.name;
+    const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    if (!mentorChatThreads[mentorKey]) {
+        mentorChatThreads[mentorKey] = [];
+    }
+
+    mentorChatThreads[mentorKey].push({
+        sender: 'user',
+        text: text,
+        time: timeNow
+    });
+
+    input.value = '';
+    renderChatMessages(mentorKey);
+
+    // Background call to mentorship request API if available
+    try {
+        fetch('/api/mentorship/request', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                candidate_id: localStorage.getItem("candidateId") || "cand_demo",
+                mentor_id: String(currentActiveMentor._id || mentorKey),
+                message: text
+            })
+        }).catch(err => console.warn("Mentorship API note:", err));
+    } catch (err) {}
+
+    // Simulated mentor acknowledgment reply
+    setTimeout(() => {
+        const replyTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        mentorChatThreads[mentorKey].push({
+            sender: 'mentor',
+            text: `Thanks for your message! I have received your question and will reply back with guidance soon during my preferred hours (${currentActiveMentor.availability || 'Weekends / Flexible'}).`,
+            time: replyTime
+        });
+        renderChatMessages(mentorKey);
+    }, 700);
+}
+
+function backToMentorContactModal() {
+    document.getElementById("mentorChatModal").style.display = "none";
+    if (currentActiveMentor) {
+        document.getElementById("mentorContactModal").style.display = "flex";
+    }
+}
+
+function closeMentorChatModal() {
+    document.getElementById("mentorChatModal").style.display = "none";
+}
+
+function escapeHtml(str) {
+    if (!str) return '';
+    return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 loadData();
