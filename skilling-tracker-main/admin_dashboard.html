@@ -590,6 +590,80 @@
             </div>
         </div>
 
+<!-- =========================================================
+             TRAINING INVESTMENT OVERVIEW (PARTS 8, 20)
+        ========================================================= -->
+        <div class="table-card" style="margin-top: 32px;" id="trainingInvestmentOverviewSection">
+            <div class="table-header-bar">
+                <div>
+                    <h2 class="table-title">
+                        <i class="fa-solid fa-money-bill-trend-up" style="color: #38bdf8;"></i>
+                        <span>Training Investment &amp; Funding Overview</span>
+                    </h2>
+                    <div style="font-size: 13px; color: #94a3b8; margin-top: 2px;">
+                        Broader multi-company &amp; multi-course training capital tracking, utilization rates, and remaining balances
+                    </div>
+                </div>
+                <div>
+                    <button onclick="openAdminAuditTrailModal()" class="btn-refresh" style="color: #38bdf8; border-color: rgba(56, 189, 248, 0.4);">
+                        <i class="fa-solid fa-list-check"></i>
+                        <span>Investment Audit Trail</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Investment Global KPIs -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px;">
+                <div style="background: #0b1120; border: 1px solid #1e293b; border-radius: 10px; padding: 14px; text-align: center;">
+                    <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Total Program Budgets</div>
+                    <div id="adminTotalBudget" style="font-size: 20px; font-weight: 800; color: #ffffff; margin-top: 4px;">₹0</div>
+                    <div style="font-size: 10.5px; color: #64748b; margin-top: 2px;">Allocated capital pool</div>
+                </div>
+                <div style="background: #0b1120; border: 1px solid #1e293b; border-radius: 10px; padding: 14px; text-align: center;">
+                    <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Amount Utilized</div>
+                    <div id="adminAmountUtilized" style="font-size: 20px; font-weight: 800; color: #38bdf8; margin-top: 4px;">₹0</div>
+                    <div style="font-size: 10.5px; color: #64748b; margin-top: 2px;">Distributed toward training</div>
+                </div>
+                <div style="background: #0b1120; border: 1px solid #1e293b; border-radius: 10px; padding: 14px; text-align: center;">
+                    <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Remaining Budget</div>
+                    <div id="adminRemainingBudget" style="font-size: 20px; font-weight: 800; color: #34d399; margin-top: 4px;">₹0</div>
+                    <div style="font-size: 10.5px; color: #64748b; margin-top: 2px;">Available for allocation</div>
+                </div>
+                <div style="background: #0b1120; border: 1px solid #1e293b; border-radius: 10px; padding: 14px; text-align: center;">
+                    <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Funded Learners</div>
+                    <div id="adminFundedLearners" style="font-size: 20px; font-weight: 800; color: #c084fc; margin-top: 4px;">0</div>
+                    <div style="font-size: 10.5px; color: #64748b; margin-top: 2px;">Candidates receiving training</div>
+                </div>
+            </div>
+
+            <!-- Multi-Company Multi-Course Table (Part 8 & 20) -->
+            <div class="table-responsive">
+                <table class="investment-table">
+                    <thead>
+                        <tr>
+                            <th>Company</th>
+                            <th>Course Track</th>
+                            <th>Funding Source</th>
+                            <th style="text-align: right;">Total Budget</th>
+                            <th style="text-align: right;">Per Candidate</th>
+                            <th style="text-align: center;">Funded</th>
+                            <th style="text-align: right;">Utilized</th>
+                            <th style="text-align: right;">Remaining</th>
+                            <th style="text-align: center;">Budget Status</th>
+                            <th style="text-align: center;">Career Returns</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminInvestmentTableBody">
+                        <tr>
+                            <td colspan="10" class="empty-state">
+                                <i class="fa-solid fa-spinner fa-spin"></i> Loading training investment overview...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
         <!-- =========================================================
              CANDIDATE ACCOUNT MANAGEMENT SECTION
         ========================================================= -->
@@ -1229,8 +1303,117 @@
 
         document.addEventListener('DOMContentLoaded', () => {
             fetchInvestmentData();
+        fetchAdminTrainingInvestments();
             fetchCandidatesData();
         });
-    </script>
+    
+// =========================================================
+// ADMIN TRAINING INVESTMENT SYSTEM (PARTS 8, 20)
+// =========================================================
+let cachedAdminInvestments = null;
+
+async function fetchAdminTrainingInvestments() {
+    try {
+        const resp = await fetch("/api/admin/training-investments");
+        if (resp.ok) {
+            const data = await resp.json();
+            if (data.status === "success") {
+                cachedAdminInvestments = data;
+                renderAdminTrainingInvestments(data);
+            }
+        }
+    } catch(err) {
+        console.error("Error fetching admin training investments:", err);
+    }
+}
+
+function renderAdminTrainingInvestments(data) {
+    const summary = data.summary || {};
+    const programs = data.programs || [];
+
+    document.getElementById("adminTotalBudget").textContent = "₹" + Number(summary.total_training_budget || 0).toLocaleString('en-IN');
+    document.getElementById("adminAmountUtilized").textContent = "₹" + Number(summary.total_utilized || 0).toLocaleString('en-IN');
+    document.getElementById("adminRemainingBudget").textContent = "₹" + Number(summary.total_remaining || 0).toLocaleString('en-IN');
+    document.getElementById("adminFundedLearners").textContent = summary.total_funded_learners || 0;
+
+    const tbody = document.getElementById("adminInvestmentTableBody");
+    if (!tbody) return;
+
+    if (programs.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="empty-state">No training investment programs recorded across companies.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = programs.map(p => {
+        const isExhausted = p.budget_exhausted;
+        const roi = p.roi_metrics || {};
+
+        return `
+            <tr>
+                <td style="font-weight: 700; color: #ffffff;">${p.company}</td>
+                <td style="color: #38bdf8; font-weight: 600;">${p.course}</td>
+                <td style="color: #cbd5e1; font-size: 12px;">${p.funding_source}</td>
+                <td style="text-align: right; font-weight: 700;">₹${Number(p.total_budget).toLocaleString('en-IN')}</td>
+                <td style="text-align: right; color: #fbbf24;">₹${Number(p.cost_per_candidate).toLocaleString('en-IN')}</td>
+                <td style="text-align: center; font-weight: 700; color: #60a5fa;">${p.candidates_funded}</td>
+                <td style="text-align: right; color: #38bdf8;">₹${Number(p.amount_utilized).toLocaleString('en-IN')}</td>
+                <td style="text-align: right; font-weight: 700; color: ${p.remaining_budget <= 0 ? '#f87171' : '#34d399'};">₹${Number(p.remaining_budget).toLocaleString('en-IN')}</td>
+                <td style="text-align: center;">
+                    <span class="status-pill ${isExhausted ? 'status-warning' : 'status-success'}" style="font-size: 11px; padding: 2px 8px;">
+                        ${isExhausted ? 'Budget Exhausted' : 'Healthy'}
+                    </span>
+                </td>
+                <td style="text-align: center; font-size: 11.5px; color: #94a3b8;">
+                    ${roi.candidates_employed || 0} Employed &bull; ${roi.total_promotions || 0} Promos
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function openAdminAuditTrailModal() {
+    const modal = document.getElementById("adminAuditTrailModal");
+    const container = document.getElementById("adminAuditTrailList");
+    if (!modal || !container) return;
+
+    const history = (cachedAdminInvestments && cachedAdminInvestments.audit_history) ? cachedAdminInvestments.audit_history : [];
+    if (history.length === 0) {
+        container.innerHTML = '<div style="color: #64748b; padding: 20px; text-align: center;">No investment audit events found.</div>';
+    } else {
+        container.innerHTML = history.map(h => `
+            <div style="background: #0b1120; border: 1px solid #1e293b; padding: 10px 14px; border-radius: 8px; margin-bottom: 8px;">
+                <div style="display: flex; justify-content: space-between; font-weight: 700; color: #38bdf8;">
+                    <span>${h.program} &bull; ${h.action}</span>
+                    <span style="color: #64748b; font-weight: normal; font-size: 11px;">${h.timestamp || ''}</span>
+                </div>
+                <div style="color: #cbd5e1; margin-top: 4px;">${h.notes || 'Parameter change'}</div>
+                <div style="color: #64748b; font-size: 11px; margin-top: 2px;">Authorized Actor: ${h.changed_by || 'Admin'}</div>
+            </div>
+        `).join('');
+    }
+
+    modal.style.display = "flex";
+}
+
+function closeAdminAuditTrailModal() {
+    const modal = document.getElementById("adminAuditTrailModal");
+    if (modal) modal.style.display = "none";
+}
+</script>
+<!-- MODAL: ADMIN INVESTMENT AUDIT TRAIL -->
+<div id="adminAuditTrailModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(4px); z-index: 10050; align-items: center; justify-content: center; padding: 20px;">
+    <div style="background: #0f172a; border: 1px solid #334155; border-radius: 14px; width: 100%; max-width: 720px; max-height: 85vh; display: flex; flex-direction: column; padding: 22px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e293b; padding-bottom: 12px; margin-bottom: 14px;">
+            <h3 style="font-size: 18px; color: #ffffff; margin: 0; display: flex; align-items: center; gap: 8px;">
+                <i class="fa-solid fa-list-check" style="color: #38bdf8;"></i> Training Investment Audit Trail
+            </h3>
+            <button onclick="closeAdminAuditTrailModal()" style="background: none; border: none; color: #94a3b8; font-size: 20px; cursor: pointer;">&times;</button>
+        </div>
+        <div id="adminAuditTrailList" style="flex: 1; overflow-y: auto; font-size: 12px;">
+            <!-- Populated dynamically -->
+        </div>
+    </div>
+</div>
+
 </body>
 </html>

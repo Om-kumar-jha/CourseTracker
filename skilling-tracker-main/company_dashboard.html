@@ -982,7 +982,33 @@
         </div>
     </div>
 
-    <!-- 5. COURSE EFFECTIVENESS COMPARISON TABLE -->
+<!-- COURSE-LEVEL TRAINING INVESTMENT SYSTEM (PARTS 3 - 7 & 18) -->
+        <div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid #1e293b;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+                <div>
+                    <h3 style="font-size: 16px; color: #ffffff; font-weight: 700; display: flex; align-items: center; gap: 8px; margin: 0;">
+                        <i class="fa-solid fa-graduation-cap" style="color: #38bdf8;"></i> Course Training Investment Programs
+                    </h3>
+                    <div style="font-size: 12px; color: #94a3b8; margin-top: 2px;">
+                        Course-level budgets, per-candidate allocation tracking, remaining balances, and career outcome returns
+                    </div>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn-action btn-primary" onclick="openCreateInvestmentModal()" style="font-size: 12px; padding: 7px 14px;">
+                        <i class="fa-solid fa-plus"></i> Create Course Investment
+                    </button>
+                </div>
+            </div>
+
+            <!-- Dynamic Course Cards Container -->
+            <div id="courseInvestmentsCardsContainer">
+                <div style="text-align: center; padding: 25px; color: #94a3b8; font-size: 13px;">
+                    <i class="fa-solid fa-spinner fa-spin"></i> Loading training investment programs...
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. COURSE EFFECTIVENESS COMPARISON TABLE -->
     <div class="section-card">
         <div class="section-header">
             <div>
@@ -1178,6 +1204,339 @@ document.addEventListener('keydown', function(e) {
         if (btn) btn.title = 'Logged in as: ' + email;
     }
 })();
+
+// =========================================================
+// TRAINING INVESTMENT SYSTEM LOGIC (PARTS 3 - 7 & 18)
+// =========================================================
+let cachedInvestmentPrograms = [];
+let currentManagingProgram = null;
+
+async function loadTrainingInvestments(company) {
+    const container = document.getElementById("courseInvestmentsCardsContainer");
+    if (!container) return;
+    try {
+        const resp = await fetch(`/api/company/training-investments?company=${encodeURIComponent(company || currentCompany)}`);
+        const data = await resp.json();
+        if (data.status === "success") {
+            cachedInvestmentPrograms = data.programs || [];
+            renderTrainingInvestments(cachedInvestmentPrograms);
+        } else {
+            container.innerHTML = `<div style="text-align: center; padding: 20px; color: #f87171;">Failed to load training investments.</div>`;
+        }
+    } catch (err) {
+        console.error("Error loading training investments:", err);
+        container.innerHTML = `<div style="text-align: center; padding: 20px; color: #94a3b8;">Unable to connect to training investment service.</div>`;
+    }
+}
+
+function renderTrainingInvestments(programs) {
+    const container = document.getElementById("courseInvestmentsCardsContainer");
+    if (!container) return;
+
+    if (!programs || programs.length === 0) {
+        container.innerHTML = `
+            <div style="text-align: center; padding: 30px; background: #0b1120; border: 1px dashed #334155; border-radius: 12px; color: #94a3b8;">
+                <i class="fa-solid fa-folder-open" style="font-size: 24px; margin-bottom: 8px; color: #64748b; display: block;"></i>
+                No active training investment programs found for ${currentCompany}.
+                <div style="margin-top: 10px;">
+                    <button class="btn-action btn-primary" onclick="openCreateInvestmentModal()" style="font-size: 12px;">+ Create First Program</button>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = programs.map(p => {
+        const total = p.total_budget || 0;
+        const perCand = p.cost_per_candidate || 0;
+        const utilized = p.amount_utilized || 0;
+        const remaining = p.remaining_budget || 0;
+        const funded = p.candidates_funded || 0;
+        const isExhausted = p.budget_exhausted;
+        const utilPct = p.utilization_rate || 0;
+        const roi = p.roi_metrics || {};
+
+        return `
+            <div style="background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 20px; margin-bottom: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.2);">
+                <!-- Header -->
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+                    <div>
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <h4 style="font-size: 18px; color: #ffffff; font-weight: 800; margin: 0;">${p.course_name}</h4>
+                            <span class="badge ${isExhausted ? 'badge-amber' : 'badge-green'}">
+                                ${isExhausted ? '<i class="fa-solid fa-triangle-exclamation"></i> Budget Exhausted' : '<i class="fa-solid fa-circle-check"></i> Active'}
+                            </span>
+                        </div>
+                        <div style="font-size: 12px; color: #94a3b8; margin-top: 4px;">
+                            Funding Source: <b style="color: #38bdf8;">${p.funding_source}</b> &bull; Provider: <span style="color: #cbd5e1;">${p.training_provider}</span>
+                        </div>
+                    </div>
+                    <button onclick="openManageInvestmentModal('${p.id}')" class="btn-action btn-outline" style="font-size: 12px; padding: 6px 14px;">
+                        <i class="fa-solid fa-sliders"></i> Manage Investment
+                    </button>
+                </div>
+
+                <!-- 5 Metrics Grid (Part 3) -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 14px;">
+                    <div style="background: #0b1120; border: 1px solid #1e293b; padding: 12px; border-radius: 8px; text-align: center;">
+                        <div style="font-size: 10.5px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Total Budget</div>
+                        <div style="font-size: 16px; font-weight: 800; color: #ffffff; margin-top: 4px;">₹${Number(total).toLocaleString('en-IN')}</div>
+                    </div>
+                    <div style="background: #0b1120; border: 1px solid #1e293b; padding: 12px; border-radius: 8px; text-align: center;">
+                        <div style="font-size: 10.5px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Per Candidate</div>
+                        <div style="font-size: 16px; font-weight: 800; color: #fbbf24; margin-top: 4px;">₹${Number(perCand).toLocaleString('en-IN')}</div>
+                    </div>
+                    <div style="background: #0b1120; border: 1px solid #1e293b; padding: 12px; border-radius: 8px; text-align: center;">
+                        <div style="font-size: 10.5px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Candidates Funded</div>
+                        <div style="font-size: 16px; font-weight: 800; color: #60a5fa; margin-top: 4px;">${funded}</div>
+                    </div>
+                    <div style="background: #0b1120; border: 1px solid #1e293b; padding: 12px; border-radius: 8px; text-align: center;">
+                        <div style="font-size: 10.5px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Utilized</div>
+                        <div style="font-size: 16px; font-weight: 800; color: #38bdf8; margin-top: 4px;">₹${Number(utilized).toLocaleString('en-IN')}</div>
+                    </div>
+                    <div style="background: #0b1120; border: 1px solid #1e293b; padding: 12px; border-radius: 8px; text-align: center;">
+                        <div style="font-size: 10.5px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Remaining</div>
+                        <div style="font-size: 16px; font-weight: 800; color: ${remaining <= 0 ? '#f87171' : '#34d399'}; margin-top: 4px;">₹${Number(remaining).toLocaleString('en-IN')}</div>
+                    </div>
+                </div>
+
+                <!-- Progress Bar -->
+                <div style="margin-bottom: 12px;">
+                    <div style="display: flex; justify-content: space-between; font-size: 11px; color: #94a3b8; margin-bottom: 4px;">
+                        <span>Capital Utilization: <b>${utilPct}%</b></span>
+                        <span>${funded} learners funded</span>
+                    </div>
+                    <div style="background: #1e293b; height: 6px; border-radius: 4px; overflow: hidden;">
+                        <div style="width: ${Math.min(100, utilPct)}%; height: 100%; background: ${isExhausted ? '#f59e0b' : '#38bdf8'}; border-radius: 4px;"></div>
+                    </div>
+                </div>
+
+                <!-- Budget Limit Exhaustion Banner (Part 5) -->
+                ${isExhausted ? `
+                    <div style="background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; padding: 8px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+                        <i class="fa-solid fa-circle-exclamation" style="color: #f87171;"></i>
+                        <span>Training investment budget exhausted. Additional candidates cannot be allocated until budget is increased.</span>
+                    </div>
+                ` : ''}
+
+                <!-- Connection to Career Outcomes (Part 18) -->
+                <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 12px;">
+                    <span style="color: #94a3b8;"><i class="fa-solid fa-chart-line" style="color: #38bdf8;"></i> Career Impact Returns:</span>
+                    <span style="color: #e2e8f0;">Employed: <b style="color: #34d399;">${roi.candidates_employed || 0}</b></span>
+                    <span style="color: #e2e8f0;">Current: <b style="color: #60a5fa;">${roi.current_employment_count || 0}</b></span>
+                    <span style="color: #e2e8f0;">Past: <b style="color: #fbbf24;">${roi.past_employment_count || 0}</b></span>
+                    <span style="color: #e2e8f0;">Promotions: <b style="color: #c084fc;">${roi.total_promotions || 0}</b></span>
+                </div>
+            </div>
+        `;
+    }).join("");
+}
+
+// Modal management
+function openManageInvestmentModal(progId) {
+    const prog = cachedInvestmentPrograms.find(p => p.id === progId);
+    if (!prog) return;
+    currentManagingProgram = prog;
+
+    document.getElementById("manageProgramId").value = prog.id;
+    document.getElementById("manageModalTitle").textContent = `Manage: ${prog.course_name}`;
+    document.getElementById("manageModalSubtitle").textContent = `Total Budget: ₹${Number(prog.total_budget).toLocaleString('en-IN')} • Source: ${prog.funding_source}`;
+    document.getElementById("manageTotalBudget").value = prog.total_budget;
+    document.getElementById("manageCostPerCandidate").value = prog.cost_per_candidate;
+    document.getElementById("manageUpdateNotes").value = "";
+
+    // Populate candidate dropdown
+    const select = document.getElementById("allocateCandidateSelect");
+    select.innerHTML = '<option value="">-- Choose Candidate --</option>';
+    const allocatedIds = new Set((prog.allocated_candidates || []).map(c => c.candidate_id));
+
+    (allEmployees || []).forEach(emp => {
+        const isAllocated = allocatedIds.has(emp.candidate_id);
+        const opt = document.createElement("option");
+        opt.value = emp.candidate_id;
+        opt.textContent = `${emp.name} (${emp.department || 'General'} - ${isAllocated ? 'Already Funded' : 'Eligible'})`;
+        if (isAllocated) opt.disabled = true;
+        select.appendChild(opt);
+    });
+
+    // Budget banner in allocate tab
+    const banner = document.getElementById("allocationBudgetBanner");
+    const isExhausted = prog.budget_exhausted;
+    if (isExhausted) {
+        banner.innerHTML = `
+            <div style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); color: #f87171; padding: 8px 12px; border-radius: 6px; font-size: 12px; font-weight: 700;">
+                <i class="fa-solid fa-triangle-exclamation"></i> Training investment budget exhausted. Remaining ₹${Number(prog.remaining_budget).toLocaleString('en-IN')} is less than cost per candidate ₹${Number(prog.cost_per_candidate).toLocaleString('en-IN')}.
+            </div>
+        `;
+        document.getElementById("btnConfirmAllocate").disabled = true;
+        document.getElementById("btnConfirmAllocate").style.opacity = "0.5";
+    } else {
+        banner.innerHTML = `
+            <div style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.3); color: #34d399; padding: 8px 12px; border-radius: 6px; font-size: 12px;">
+                <i class="fa-solid fa-circle-check"></i> Available Budget: <b>₹${Number(prog.remaining_budget).toLocaleString('en-IN')}</b> (${Math.floor(prog.remaining_budget / prog.cost_per_candidate)} seats available at ₹${Number(prog.cost_per_candidate).toLocaleString('en-IN')})
+            </div>
+        `;
+        document.getElementById("btnConfirmAllocate").disabled = false;
+        document.getElementById("btnConfirmAllocate").style.opacity = "1";
+    }
+
+    // Populate history tab
+    const histContainer = document.getElementById("manageHistoryList");
+    const history = prog.history || [];
+    if (history.length === 0) {
+        histContainer.innerHTML = '<div style="color: #64748b; padding: 10px;">No modification history recorded.</div>';
+    } else {
+        histContainer.innerHTML = history.slice().reverse().map(h => `
+            <div style="background: #0b1120; border: 1px solid #1e293b; padding: 8px 12px; border-radius: 6px; margin-bottom: 8px;">
+                <div style="display: flex; justify-content: space-between; color: #38bdf8; font-weight: 700; font-size: 11px;">
+                    <span>${h.action || 'ACTION'}</span>
+                    <span style="color: #64748b;">${h.timestamp || ''}</span>
+                </div>
+                <div style="color: #cbd5e1; font-size: 11.5px; margin-top: 3px;">${h.notes || 'Settings changed'}</div>
+                <div style="color: #64748b; font-size: 10.5px; margin-top: 2px;">By: ${h.changed_by || 'HR Admin'}</div>
+            </div>
+        `).join('');
+    }
+
+    switchManageTab('update');
+    document.getElementById("manageInvestmentModal").style.display = "flex";
+}
+
+function closeManageInvestmentModal() {
+    document.getElementById("manageInvestmentModal").style.display = "none";
+}
+
+function switchManageTab(tab) {
+    const tabs = ['update', 'allocate', 'history'];
+    tabs.forEach(t => {
+        document.getElementById(`manageTab${t.charAt(0).toUpperCase() + t.slice(1)}`).style.display = (t === tab) ? 'block' : 'none';
+        const btn = document.getElementById(`tabBtn${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        if (t === tab) {
+            btn.style.background = 'rgba(56,189,248,0.15)';
+            btn.style.borderColor = 'rgba(56,189,248,0.4)';
+            btn.style.color = '#38bdf8';
+        } else {
+            btn.style.background = 'rgba(255,255,255,0.05)';
+            btn.style.borderColor = '#334155';
+            btn.style.color = '#cbd5e1';
+        }
+    });
+}
+
+async function submitUpdateInvestment(e) {
+    e.preventDefault();
+    const progId = document.getElementById("manageProgramId").value;
+    const totalBudget = parseFloat(document.getElementById("manageTotalBudget").value);
+    const costPerCand = parseFloat(document.getElementById("manageCostPerCandidate").value);
+    const notes = document.getElementById("manageUpdateNotes").value;
+
+    try {
+        const resp = await fetch("/api/company/training-investments/update", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                program_id: progId,
+                total_budget: totalBudget,
+                cost_per_candidate: costPerCand,
+                notes: notes
+            })
+        });
+        const res = await resp.json();
+        if (resp.ok) {
+            alert("Training investment settings updated successfully!
+Historical allocations remain preserved.");
+            closeManageInvestmentModal();
+            loadTrainingInvestments(currentCompany);
+        } else {
+            alert("Error updating settings: " + (res.detail || "Failed"));
+        }
+    } catch(err) {
+        console.error(err);
+        alert("Network error updating investment settings.");
+    }
+}
+
+async function submitAllocateCandidate(e) {
+    e.preventDefault();
+    const progId = document.getElementById("manageProgramId").value;
+    const candId = document.getElementById("allocateCandidateSelect").value;
+    if (!candId) {
+        alert("Please select a candidate to allocate.");
+        return;
+    }
+
+    try {
+        const resp = await fetch("/api/company/training-investments/allocate-candidate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                program_id: progId,
+                candidate_id: candId
+            })
+        });
+        const res = await resp.json();
+        if (resp.ok) {
+            alert(res.message || "Candidate allocated successfully!");
+            closeManageInvestmentModal();
+            loadTrainingInvestments(currentCompany);
+        } else {
+            alert("Allocation Failed: " + (res.detail || "Error allocating candidate"));
+        }
+    } catch(err) {
+        console.error(err);
+        alert("Network error allocating candidate.");
+    }
+}
+
+function openCreateInvestmentModal() {
+    document.getElementById("createCourseName").value = "";
+    document.getElementById("createTotalBudget").value = 1000000;
+    document.getElementById("createCostPerCandidate").value = 100000;
+    document.getElementById("createNotes").value = "";
+    document.getElementById("createInvestmentModal").style.display = "flex";
+}
+
+function closeCreateInvestmentModal() {
+    document.getElementById("createInvestmentModal").style.display = "none";
+}
+
+async function submitCreateInvestment(e) {
+    e.preventDefault();
+    const courseName = document.getElementById("createCourseName").value;
+    const fundingSrc = document.getElementById("createFundingSource").value;
+    const provider = document.getElementById("createTrainingProvider").value;
+    const totalBudget = parseFloat(document.getElementById("createTotalBudget").value);
+    const costPerCand = parseFloat(document.getElementById("createCostPerCandidate").value);
+    const notes = document.getElementById("createNotes").value;
+
+    try {
+        const resp = await fetch("/api/company/training-investments/create", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                company_name: currentCompany === 'all' ? 'TechNova Pvt Ltd' : currentCompany,
+                course_name: courseName,
+                funding_source: fundingSrc,
+                funding_type: "Company",
+                training_provider: provider,
+                total_budget: totalBudget,
+                cost_per_candidate: costPerCand,
+                notes: notes
+            })
+        });
+        const res = await resp.json();
+        if (resp.ok) {
+            alert("New course training investment program created!");
+            closeCreateInvestmentModal();
+            loadTrainingInvestments(currentCompany);
+        } else {
+            alert("Error creating program: " + (res.detail || "Failed"));
+        }
+    } catch (err) {
+        console.error(err);
+        alert("Network error creating program.");
+    }
+}
 
 // ==========================================
 // INITIAL DATA LOADING
@@ -1639,6 +1998,142 @@ function downloadPdfReport() {
 // ==========================================
 loadCompanyDashboard("TechNova Pvt Ltd");
 </script>
+
+<!-- MODAL: MANAGE TRAINING INVESTMENT (HR CONTROL - PARTS 6, 7) -->
+<div id="manageInvestmentModal" class="modal-overlay" onclick="handleModalBackdropClick(event)">
+    <div class="modal-content" style="max-width: 600px;">
+        <button class="modal-close" onclick="closeManageInvestmentModal()" aria-label="Close modal">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+
+        <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid #334155;">
+            <div style="width: 44px; height: 44px; border-radius: 10px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4); display: flex; align-items: center; justify-content: center; font-size: 20px; color: #38bdf8;">
+                <i class="fa-solid fa-sliders"></i>
+            </div>
+            <div>
+                <h3 id="manageModalTitle" style="color: #ffffff; font-size: 18px; font-weight: 800; margin: 0;">Manage Training Investment</h3>
+                <div id="manageModalSubtitle" style="color: #94a3b8; font-size: 12.5px; margin-top: 2px;">HR Budget Control &bull; TechNova Pvt Ltd</div>
+            </div>
+        </div>
+
+        <!-- Tab Buttons -->
+        <div style="display: flex; gap: 8px; margin-bottom: 18px; border-bottom: 1px solid #1e293b; padding-bottom: 10px;">
+            <button id="tabBtnUpdate" onclick="switchManageTab('update')" style="background: rgba(56,189,248,0.15); border: 1px solid rgba(56,189,248,0.4); color: #38bdf8; padding: 6px 14px; border-radius: 6px; font-size: 12.5px; font-weight: 700; cursor: pointer;">
+                Budget &amp; Cost
+            </button>
+            <button id="tabBtnAllocate" onclick="switchManageTab('allocate')" style="background: rgba(255,255,255,0.05); border: 1px solid #334155; color: #cbd5e1; padding: 6px 14px; border-radius: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer;">
+                Allocate Candidate
+            </button>
+            <button id="tabBtnHistory" onclick="switchManageTab('history')" style="background: rgba(255,255,255,0.05); border: 1px solid #334155; color: #cbd5e1; padding: 6px 14px; border-radius: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer;">
+                Audit History
+            </button>
+        </div>
+
+        <!-- TAB 1: UPDATE SETTINGS -->
+        <div id="manageTabUpdate">
+            <div style="background: rgba(56, 189, 248, 0.06); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px; padding: 12px; margin-bottom: 16px; font-size: 12px; color: #93c5fd;">
+                <i class="fa-solid fa-shield-halved" style="color: #38bdf8;"></i>
+                <strong>Part 7 Preservation Guarantee:</strong> Updating the cost per candidate strictly applies to future candidate enrollments. Previous candidate allocations will remain permanently preserved at their historic rates.
+            </div>
+
+            <form onsubmit="submitUpdateInvestment(event)">
+                <input type="hidden" id="manageProgramId">
+                <div style="margin-bottom: 14px;">
+                    <label style="display: block; font-size: 12px; font-weight: 700; color: #cbd5e1; margin-bottom: 6px;">Total Training Budget (INR)</label>
+                    <input type="number" id="manageTotalBudget" required style="width: 100%; padding: 10px; background: #0b1120; border: 1px solid #334155; border-radius: 8px; color: #ffffff; font-size: 13.5px;">
+                </div>
+                <div style="margin-bottom: 14px;">
+                    <label style="display: block; font-size: 12px; font-weight: 700; color: #cbd5e1; margin-bottom: 6px;">Cost / Investment Per Candidate (INR)</label>
+                    <input type="number" id="manageCostPerCandidate" required style="width: 100%; padding: 10px; background: #0b1120; border: 1px solid #334155; border-radius: 8px; color: #ffffff; font-size: 13.5px;">
+                </div>
+                <div style="margin-bottom: 18px;">
+                    <label style="display: block; font-size: 12px; font-weight: 700; color: #cbd5e1; margin-bottom: 6px;">Modification Reason / Notes</label>
+                    <input type="text" id="manageUpdateNotes" placeholder="e.g. Revised L&D allocation for FY 2026" style="width: 100%; padding: 10px; background: #0b1120; border: 1px solid #334155; border-radius: 8px; color: #ffffff; font-size: 13.5px;">
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                    <button type="button" class="btn-action btn-outline" onclick="closeManageInvestmentModal()">Cancel</button>
+                    <button type="submit" class="btn-action btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save Changes</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- TAB 2: ALLOCATE CANDIDATE -->
+        <div id="manageTabAllocate" style="display: none;">
+            <div id="allocationBudgetBanner" style="margin-bottom: 14px;"></div>
+            <form onsubmit="submitAllocateCandidate(event)">
+                <div style="margin-bottom: 16px;">
+                    <label style="display: block; font-size: 12px; font-weight: 700; color: #cbd5e1; margin-bottom: 6px;">Select Company Employee</label>
+                    <select id="allocateCandidateSelect" required style="width: 100%; padding: 10px; background: #0b1120; border: 1px solid #334155; border-radius: 8px; color: #ffffff; font-size: 13.5px;">
+                        <option value="">-- Choose Candidate --</option>
+                    </select>
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                    <button type="button" class="btn-action btn-outline" onclick="closeManageInvestmentModal()">Cancel</button>
+                    <button type="submit" id="btnConfirmAllocate" class="btn-action btn-primary"><i class="fa-solid fa-user-plus"></i> Allocate Capital</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- TAB 3: AUDIT HISTORY -->
+        <div id="manageTabHistory" style="display: none;">
+            <div id="manageHistoryList" style="max-height: 280px; overflow-y: auto; font-size: 12px;">
+                <!-- Populated dynamically -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: CREATE TRAINING INVESTMENT (PART 6) -->
+<div id="createInvestmentModal" class="modal-overlay" onclick="handleModalBackdropClick(event)">
+    <div class="modal-content" style="max-width: 540px;">
+        <button class="modal-close" onclick="closeCreateInvestmentModal()" aria-label="Close modal">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+
+        <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid #334155;">
+            <div style="width: 44px; height: 44px; border-radius: 10px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4); display: flex; align-items: center; justify-content: center; font-size: 20px; color: #38bdf8;">
+                <i class="fa-solid fa-folder-plus"></i>
+            </div>
+            <div>
+                <h3 style="color: #ffffff; font-size: 18px; font-weight: 800; margin: 0;">Create Course Training Investment</h3>
+                <div style="color: #94a3b8; font-size: 12.5px; margin-top: 2px;">Fund a new internal skilling track</div>
+            </div>
+        </div>
+
+        <form onsubmit="submitCreateInvestment(event)">
+            <div style="margin-bottom: 12px;">
+                <label style="display: block; font-size: 12px; font-weight: 700; color: #cbd5e1; margin-bottom: 6px;">Course Name *</label>
+                <input type="text" id="createCourseName" placeholder="e.g. Python Programming / Cloud Computing" required style="width: 100%; padding: 10px; background: #0b1120; border: 1px solid #334155; border-radius: 8px; color: #ffffff; font-size: 13.5px;">
+            </div>
+            <div style="margin-bottom: 12px;">
+                <label style="display: block; font-size: 12px; font-weight: 700; color: #cbd5e1; margin-bottom: 6px;">Funding Source *</label>
+                <input type="text" id="createFundingSource" value="TechNova Pvt Ltd" required style="width: 100%; padding: 10px; background: #0b1120; border: 1px solid #334155; border-radius: 8px; color: #ffffff; font-size: 13.5px;">
+            </div>
+            <div style="margin-bottom: 12px;">
+                <label style="display: block; font-size: 12px; font-weight: 700; color: #cbd5e1; margin-bottom: 6px;">Training Provider</label>
+                <input type="text" id="createTrainingProvider" value="TechNova L&amp;D Academy" style="width: 100%; padding: 10px; background: #0b1120; border: 1px solid #334155; border-radius: 8px; color: #ffffff; font-size: 13.5px;">
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+                <div>
+                    <label style="display: block; font-size: 12px; font-weight: 700; color: #cbd5e1; margin-bottom: 6px;">Total Budget (INR) *</label>
+                    <input type="number" id="createTotalBudget" placeholder="1000000" required style="width: 100%; padding: 10px; background: #0b1120; border: 1px solid #334155; border-radius: 8px; color: #ffffff; font-size: 13.5px;">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 12px; font-weight: 700; color: #cbd5e1; margin-bottom: 6px;">Cost / Candidate (INR) *</label>
+                    <input type="number" id="createCostPerCandidate" placeholder="100000" required style="width: 100%; padding: 10px; background: #0b1120; border: 1px solid #334155; border-radius: 8px; color: #ffffff; font-size: 13.5px;">
+                </div>
+            </div>
+            <div style="margin-bottom: 18px;">
+                <label style="display: block; font-size: 12px; font-weight: 700; color: #cbd5e1; margin-bottom: 6px;">Initial Notes</label>
+                <input type="text" id="createNotes" placeholder="e.g. Approved by L&amp;D committee" style="width: 100%; padding: 10px; background: #0b1120; border: 1px solid #334155; border-radius: 8px; color: #ffffff; font-size: 13.5px;">
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                <button type="button" class="btn-action btn-outline" onclick="closeCreateInvestmentModal()">Cancel</button>
+                <button type="submit" class="btn-action btn-primary"><i class="fa-solid fa-check"></i> Create Program</button>
+            </div>
+        </form>
+    </div>
+</div>
 
 </body>
 </html>

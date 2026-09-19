@@ -905,6 +905,57 @@ document.addEventListener('keydown', function(e) {
     <!-- =========================================================
          CAREER OVERVIEW & EMPLOYMENT HISTORY (SIH26135)
     ========================================================= -->
+    <!-- =========================================================
+         COURSE TRAINING INVESTMENT (PARTS 1, 2, 9)
+    ========================================================= -->
+    <div id="trainingInvestmentSection" style="margin-top: 25px; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 14px; padding: 22px; box-shadow: 0 4px 20px rgba(0,0,0,0.25);">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 12px;">
+            <div>
+                <h3 style="font-size: 18px; color: #ffffff; margin: 0; display: flex; align-items: center; gap: 8px;">
+                    <i class="fa-solid fa-graduation-cap" style="color: #38bdf8;"></i> Course Training Investment
+                </h3>
+                <div style="font-size: 12px; color: #94a3b8; margin-top: 3px;">
+                    Amount invested by sponsor/organization toward your verified skills training &amp; certification
+                </div>
+            </div>
+            <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); padding: 4px 10px; font-size: 11px; border-radius: 6px;">
+                <i class="fa-solid fa-lock"></i> Confidential Learner Record
+            </span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px;">
+            <div style="background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; padding: 14px;">
+                <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">Enrolled Course</div>
+                <div id="candInvCourse" style="font-size: 16px; font-weight: 700; color: #ffffff; margin-top: 6px;">Loading...</div>
+                <div style="font-size: 11px; color: #64748b; margin-top: 4px;">Primary training syllabus</div>
+            </div>
+
+            <div style="background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; padding: 14px;">
+                <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">Training Provider</div>
+                <div id="candInvProvider" style="font-size: 16px; font-weight: 700; color: #38bdf8; margin-top: 6px;">Loading...</div>
+                <div style="font-size: 11px; color: #64748b; margin-top: 4px;">Accredited training institution</div>
+            </div>
+
+            <div style="background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; padding: 14px;">
+                <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">Funding Source</div>
+                <div id="candInvFunding" style="font-size: 16px; font-weight: 700; color: #c084fc; margin-top: 6px;">Loading...</div>
+                <div style="font-size: 11px; color: #64748b; margin-top: 4px;">Sponsoring entity / organization</div>
+            </div>
+
+            <div style="background: rgba(56, 189, 248, 0.06); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 10px; padding: 14px;">
+                <div style="font-size: 11px; color: #38bdf8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">Training Investment</div>
+                <div id="candInvAmount" style="font-size: 20px; font-weight: 800; color: #38bdf8; margin-top: 4px;">₹0</div>
+                <div style="font-size: 11px; color: #64748b; margin-top: 4px;">Direct training capital allocation</div>
+            </div>
+
+            <div style="background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; padding: 14px;">
+                <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">Training Status</div>
+                <div id="candInvStatus" style="font-size: 14px; font-weight: 700; color: #34d399; margin-top: 8px;">In Training</div>
+                <div style="font-size: 11px; color: #64748b; margin-top: 4px;" id="candInvDate">Allocated: Recent</div>
+            </div>
+        </div>
+    </div>
+
     <div id="careerJourneySection" style="margin-top: 35px; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 25px;">
         
         <!-- Header & Main Actions -->
@@ -1403,6 +1454,8 @@ document.addEventListener('keydown', function(e) {
         if (profileView) profileView.style.display = "block";
 
         renderUserProfile();
+        loadCandidateCareerData();
+        loadCandidateTrainingInvestment();
     }
 
 
@@ -1670,6 +1723,47 @@ document.addEventListener('keydown', function(e) {
        CANDIDATE CAREER JOURNEY & EMPLOYMENT LOGIC (SIH26135)
     ========================================================= */
     let cachedCareerData = null;
+
+    async function loadCandidateTrainingInvestment() {
+        const candidateId = localStorage.getItem("candidateId");
+        const email = localStorage.getItem("userEmail");
+        
+        let url = "/api/candidate/training-investment?";
+        if (candidateId) url += "candidate_id=" + encodeURIComponent(candidateId) + "&";
+        if (email) url += "email=" + encodeURIComponent(email);
+
+        try {
+            const resp = await fetch(url);
+            if (resp.ok) {
+                const data = await resp.json();
+                if (data.status === "success" && data.training_investment) {
+                    const inv = data.training_investment;
+                    const cElem = document.getElementById("candInvCourse");
+                    if (cElem) cElem.textContent = inv.course_name || "Full Stack Web Development";
+
+                    const pElem = document.getElementById("candInvProvider");
+                    if (pElem) pElem.textContent = inv.training_provider || "Corporate L&D Academy";
+
+                    const fElem = document.getElementById("candInvFunding");
+                    if (fElem) fElem.textContent = inv.funding_source || "TechNova Pvt Ltd";
+
+                    const aElem = document.getElementById("candInvAmount");
+                    if (aElem) aElem.textContent = "₹" + Number(inv.allocated_amount || 0).toLocaleString("en-IN");
+
+                    const sElem = document.getElementById("candInvStatus");
+                    if (sElem) {
+                        sElem.textContent = inv.training_status || "Completed";
+                        sElem.style.color = (inv.training_status && inv.training_status.toLowerCase().includes("completed")) ? "#34d399" : "#fbbf24";
+                    }
+
+                    const dElem = document.getElementById("candInvDate");
+                    if (dElem && inv.allocated_at) dElem.textContent = "Allocated: " + inv.allocated_at;
+                }
+            }
+        } catch (err) {
+            console.error("Error loading candidate training investment:", err);
+        }
+    }
 
     async function loadCandidateCareerData() {
         const candidateId = localStorage.getItem("candidateId");
@@ -2200,6 +2294,8 @@ document.addEventListener('keydown', function(e) {
         const editSection = document.getElementById("profileSection");
         if (editSection) editSection.style.display = "none";
         renderUserProfile();
+        loadCandidateCareerData();
+        loadCandidateTrainingInvestment();
     });
 
 </script>

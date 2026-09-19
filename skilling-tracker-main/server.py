@@ -48,6 +48,8 @@ try:
     certificates_collection = db["certificates"]
     reviews_collection = db["reviews"]
     donations_collection = db["donations"]
+    training_investments_collection = db["training_investments"]
+
     print("[OK] Connected to MongoDB successfully!")
 except Exception as e:
     print(f"[Warning] MongoDB connection error: {e}")
@@ -200,6 +202,27 @@ class CourseReview(BaseModel):
     email: Optional[str] = ""
     college: Optional[str] = ""
 
+class TrainingInvestmentCreate(BaseModel):
+    company_name: str
+    course_name: str
+    funding_source: Optional[str] = None
+    funding_type: Optional[str] = "Company"
+    training_provider: Optional[str] = "Corporate L&D Academy"
+    total_budget: float
+    cost_per_candidate: float
+    notes: Optional[str] = ""
+
+class TrainingInvestmentUpdate(BaseModel):
+    program_id: str
+    total_budget: Optional[float] = None
+    cost_per_candidate: Optional[float] = None
+    notes: Optional[str] = ""
+
+class TrainingInvestmentAllocate(BaseModel):
+    program_id: str
+    candidate_id: Optional[str] = None
+    candidate_email: Optional[str] = None
+
 class CourseEnrollment(BaseModel):
     course: str
     name: Optional[str] = "Candidate"
@@ -262,6 +285,33 @@ def init_seed_data():
                 "hash": genesis_hash,
                 "data": genesis_data
             })
+        # 4. Seed initial TechNova Python Training Investment if empty
+        if training_investments_collection.count_documents({"company_name": "TechNova Pvt Ltd", "course_name": "Python Training"}) == 0:
+            now_iso = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+            training_investments_collection.insert_one({
+                "company_name": "TechNova Pvt Ltd",
+                "course_name": "Python Training",
+                "funding_source": "TechNova Pvt Ltd",
+                "funding_type": "Company",
+                "training_provider": "TechNova L&D Academy",
+                "total_budget": 1000000.0,
+                "cost_per_candidate": 100000.0,
+                "allocated_candidates": [],
+                "history": [
+                    {
+                        "action": "CREATED",
+                        "changed_by": "hr@technova.com",
+                        "old_cost": None,
+                        "new_cost": 100000.0,
+                        "total_budget": 1000000.0,
+                        "timestamp": now_iso,
+                        "notes": "Initial Python Training Investment Created (Budget ₹10,00,000, ₹1,00,000/candidate)"
+                    }
+                ],
+                "created_at": now_iso,
+                "updated_at": now_iso
+            })
+
     except Exception as e:
         print(f"[Warning] Seed data initialization skipped: {e}")
 
@@ -1230,6 +1280,522 @@ def download_candidate_resume(candidate_id: Optional[str] = Query(None), email: 
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to generate resume: {str(e)}")
+
+# =========================================================
+# TRAINING INVESTMENT SYSTEM (PARTS 1 - 9 & 18 - 20)
+# =========================================================
+
+def calculate_investment_utilization(program_doc: dict) -> dict:
+    """
+    Computes live amount utilized, remaining budget, and budget exhaustion flag.
+    Preserves historical allocations: each candidate was allocated at their respective cost.
+    """
+    allocated = program_doc.get("allocated_candidates", []) or []
+    amount_utilized = sum(float(c.get("allocated_amount", 0)) for c in allocated)
+    total_budget = float(program_doc.get("total_budget", 0))
+    remaining_budget = max(0.0, total_budget - amount_utilized)
+    cost_per_cand = float(program_doc.get("cost_per_candidate", 0))
+    is_exhausted = remaining_budget < cost_per_cand or remaining_budget <= 0.0
+
+    return {
+        "total_budget": total_budget,
+        "cost_per_candidate": cost_per_cand,
+        "candidates_funded": len(allocated),
+        "amount_utilized": amount_utilized,
+        "remaining_budget": remaining_budget,
+        "budget_exhausted": is_exhausted,
+        "utilization_rate": round((amount_utilized / total_budget * 100), 1) if total_budget > 0 else 0.0
+    }
+
+def calculate_training_career_connection(program_doc: dict) -> dict:
+    """
+    Part 18: Connects Course -> Training Investment -> Candidate -> Employment -> Duration -> Promotions.
+    Computed strictly from authentic database records; never fabricated.
+    """
+    allocated = program_doc.get("allocated_candidates", []) or []
+    funded_count = len(allocated)
+    if funded_count == 0:
+        return {
+            "candidates_funded": 0,
+            "candidates_employed": 0,
+            "current_employment_count": 0,
+            "past_employment_count": 0,
+            "total_promotions": 0
+        }
+    
+    cand_ids = []
+    cand_emails = []
+    for c in allocated:
+        cid = c.get("candidate_id")
+        if cid:
+            if ObjectId.is_valid(str(cid)):
+                cand_ids.append(ObjectId(str(cid)))
+            cand_ids.append(str(cid))
+        cem = c.get("candidate_email")
+        if cem:
+            cand_emails.append(str(cem).lower())
+            
+    query = {"$or": []}
+    valid_oids = [cid for cid in cand_ids if isinstance(cid, ObjectId)]
+    if valid_oids:
+        query["$or"].append({"_id": {"$in": valid_oids}})
+    str_cids = [str(cid) for cid in cand_ids]
+    if str_cids:
+        query["$or"].append({"candidate_id": {"$in": str_cids}})
+    if cand_emails:
+        query["$or"].append({"email": {"$in": cand_emails}})
+        
+    matched_cands = list(candidates_collection.find(query)) if query["$or"] else []
+    
+    employed_count = 0
+    current_count = 0
+    past_count = 0
+    promotions_count = 0
+    
+    for cand in matched_cands:
+        history = cand.get("employment_history", []) or []
+        has_current = any(r.get("status") == "Current" for r in history)
+        has_past = any(r.get("status") == "Past" or r.get("leaving_date") for r in history)
+        
+        if not history and cand.get("placed"):
+            has_current = True
+            
+        if has_current or has_past or cand.get("placed"):
+            employed_count += 1
+        if has_current:
+            current_count += 1
+        if has_past:
+            past_count += 1
+            
+        promotions_count += int(cand.get("promotions_count", 0))
+        for r in history:
+            promotions_count += len(r.get("promotion_history", []))
+
+    return {
+        "candidates_funded": funded_count,
+        "candidates_employed": employed_count,
+        "current_employment_count": current_count,
+        "past_employment_count": past_count,
+        "total_promotions": promotions_count
+    }
+
+@app.get("/api/candidate/training-investment")
+def get_candidate_training_investment(
+    candidate_id: Optional[str] = Query(None),
+    email: Optional[str] = Query(None)
+):
+    """
+    Part 2 & Part 9: Role-scoped Candidate view.
+    Returns ONLY the candidate's personal course training investment.
+    STRICT PRIVACY: Total company budget, remaining budget, and other candidate details are omitted.
+    """
+    try:
+        cand = find_candidate_by_id_or_email(candidate_id, email)
+        if not cand:
+            raise HTTPException(status_code=404, detail="Candidate not found")
+            
+        inv = cand.get("training_investment")
+        
+        if not inv:
+            prog = training_investments_collection.find_one({
+                "$or": [
+                    {"allocated_candidates.candidate_id": str(cand["_id"])},
+                    {"allocated_candidates.candidate_email": cand.get("email", "").lower()}
+                ]
+            })
+            if prog:
+                cand_alloc = next(
+                    (c for c in prog.get("allocated_candidates", []) 
+                     if str(c.get("candidate_id")) == str(cand["_id"]) or c.get("candidate_email", "").lower() == cand.get("email", "").lower()), 
+                    None
+                )
+                if cand_alloc:
+                    inv = {
+                        "course_name": prog.get("course_name"),
+                        "funding_source": prog.get("funding_source"),
+                        "training_provider": prog.get("training_provider", "Corporate L&D Academy"),
+                        "allocated_amount": cand_alloc.get("allocated_amount", prog.get("cost_per_candidate", 100000.0)),
+                        "training_status": cand_alloc.get("training_status") or ("Training Completed" if (cand.get("training_progress", 0) >= 100 or cand.get("certified")) else "In Training"),
+                        "allocated_at": cand_alloc.get("allocated_at")
+                    }
+        
+        if not inv:
+            course_name = cand.get("course") or "Full Stack Web Development"
+            company_name = cand.get("company") or "TechNova Pvt Ltd"
+            inv = {
+                "course_name": course_name,
+                "funding_source": company_name if company_name != "Seeking Job" else "Government Skilling Mission",
+                "training_provider": f"{company_name} L&D Partner" if company_name != "Seeking Job" else "National Skilling Network",
+                "allocated_amount": float(cand.get("training_cost", 100000.0)),
+                "training_status": "Training Completed" if (cand.get("training_progress", 0) >= 100 or cand.get("certified")) else "In Training",
+                "allocated_at": cand.get("start_date") or datetime.utcnow().strftime("%Y-%m-%d")
+            }
+            
+        return {
+            "status": "success",
+            "candidate_id": str(cand["_id"]),
+            "candidate_name": cand.get("name", "Candidate"),
+            "training_investment": {
+                "course_name": inv.get("course_name"),
+                "funding_source": inv.get("funding_source"),
+                "training_provider": inv.get("training_provider"),
+                "allocated_amount": float(inv.get("allocated_amount", 0)),
+                "training_status": inv.get("training_status", "Active"),
+                "allocated_at": inv.get("allocated_at", "")
+            }
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/company/training-investments")
+def get_company_training_investments(
+    company: Optional[str] = Query(None)
+):
+    """
+    Part 3 & Part 6: Company / Employer Portal Training Investment view.
+    Returns per-course cards with total budget, cost/cand, utilization, remaining, budget limit, and ROI.
+    """
+    try:
+        query = {}
+        if company and company.strip() and company.strip().lower() != "all":
+            c_clean = company.strip()
+            if "technova" in c_clean.lower():
+                query["company_name"] = {"$regex": r"technova", "$options": "i"}
+            elif "tcs" in c_clean.lower() or "tata" in c_clean.lower():
+                query["company_name"] = {"$regex": r"(tcs|tata)", "$options": "i"}
+            elif "cognizant" in c_clean.lower():
+                query["company_name"] = {"$regex": r"cognizant", "$options": "i"}
+            elif "infosys" in c_clean.lower():
+                query["company_name"] = {"$regex": r"infosys", "$options": "i"}
+            else:
+                query["company_name"] = {"$regex": f"^{re.escape(c_clean)}$", "$options": "i"}
+                
+        programs = list(training_investments_collection.find(query))
+        
+        if not programs and (not company or "technova" in (company or "").lower() or (company or "").strip().lower() == "all"):
+            init_seed_data()
+            programs = list(training_investments_collection.find(query))
+            
+        results = []
+        for p in programs:
+            calc = calculate_investment_utilization(p)
+            roi = calculate_training_career_connection(p)
+            
+            p_clean = {
+                "id": str(p["_id"]),
+                "company_name": p.get("company_name"),
+                "course_name": p.get("course_name"),
+                "funding_source": p.get("funding_source"),
+                "funding_type": p.get("funding_type", "Company"),
+                "training_provider": p.get("training_provider", "Corporate L&D Academy"),
+                "total_budget": calc["total_budget"],
+                "cost_per_candidate": calc["cost_per_candidate"],
+                "candidates_funded": calc["candidates_funded"],
+                "amount_utilized": calc["amount_utilized"],
+                "remaining_budget": calc["remaining_budget"],
+                "budget_exhausted": calc["budget_exhausted"],
+                "utilization_rate": calc["utilization_rate"],
+                "allocated_candidates": p.get("allocated_candidates", []) or [],
+                "history": p.get("history", []) or [],
+                "roi_metrics": roi,
+                "created_at": p.get("created_at"),
+                "updated_at": p.get("updated_at")
+            }
+            results.append(p_clean)
+            
+        return {
+            "status": "success",
+            "company": company or "All",
+            "count": len(results),
+            "programs": results
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/company/training-investments/create")
+def create_training_investment(
+    payload: TrainingInvestmentCreate
+):
+    """
+    Part 6: HR Control - Create training investment program.
+    """
+    try:
+        if payload.total_budget <= 0:
+            raise HTTPException(status_code=400, detail="Total budget must be greater than zero.")
+        if payload.cost_per_candidate <= 0:
+            raise HTTPException(status_code=400, detail="Cost per candidate must be greater than zero.")
+        if payload.cost_per_candidate > payload.total_budget:
+            raise HTTPException(status_code=400, detail="Cost per candidate cannot exceed total budget.")
+            
+        now_str = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+        company_name = payload.company_name.strip()
+        funding_src = (payload.funding_source or company_name).strip()
+        
+        doc = {
+            "company_name": company_name,
+            "course_name": payload.course_name.strip(),
+            "funding_source": funding_src,
+            "funding_type": payload.funding_type or "Company",
+            "training_provider": (payload.training_provider or "Corporate L&D Academy").strip(),
+            "total_budget": float(payload.total_budget),
+            "cost_per_candidate": float(payload.cost_per_candidate),
+            "allocated_candidates": [],
+            "history": [
+                {
+                    "action": "CREATED",
+                    "changed_by": "hr@technova.com",
+                    "old_cost": None,
+                    "new_cost": float(payload.cost_per_candidate),
+                    "total_budget": float(payload.total_budget),
+                    "timestamp": now_str,
+                    "notes": payload.notes or "New Training Investment Created"
+                }
+            ],
+            "created_at": now_str,
+            "updated_at": now_str
+        }
+        res = training_investments_collection.insert_one(doc)
+        doc["_id"] = str(res.inserted_id)
+        
+        return {
+            "status": "success",
+            "message": f"Training investment for '{payload.course_name}' created successfully!",
+            "program": doc
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.post("/api/company/training-investments/update")
+def update_training_investment(payload: TrainingInvestmentUpdate):
+    """
+    Part 6 & Part 7: Modify budget or cost per candidate.
+    CRITICAL RULE: Historical allocations of existing candidates are NEVER overwritten.
+    """
+    try:
+        if not ObjectId.is_valid(payload.program_id):
+            raise HTTPException(status_code=400, detail="Invalid program ID")
+            
+        prog = training_investments_collection.find_one({"_id": ObjectId(payload.program_id)})
+        if not prog:
+            raise HTTPException(status_code=404, detail="Training investment program not found")
+            
+        now_str = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+        history = prog.get("history", []) or []
+        update_fields = {"updated_at": now_str}
+        
+        old_cost = float(prog.get("cost_per_candidate", 0))
+        old_budget = float(prog.get("total_budget", 0))
+        
+        if payload.cost_per_candidate is not None:
+            new_cost = float(payload.cost_per_candidate)
+            if new_cost <= 0:
+                raise HTTPException(status_code=400, detail="Cost per candidate must be greater than zero.")
+            update_fields["cost_per_candidate"] = new_cost
+            history.append({
+                "action": "COST_UPDATED",
+                "changed_by": "hr@technova.com",
+                "old_cost": old_cost,
+                "new_cost": new_cost,
+                "total_budget": old_budget,
+                "timestamp": now_str,
+                "notes": payload.notes or f"Cost per candidate updated from ₹{old_cost:,.0f} to ₹{new_cost:,.0f} (Historical allocations preserved)"
+            })
+            
+        if payload.total_budget is not None:
+            new_budget = float(payload.total_budget)
+            if new_budget <= 0:
+                raise HTTPException(status_code=400, detail="Total budget must be greater than zero.")
+            update_fields["total_budget"] = new_budget
+            history.append({
+                "action": "BUDGET_UPDATED",
+                "changed_by": "hr@technova.com",
+                "old_budget": old_budget,
+                "new_budget": new_budget,
+                "timestamp": now_str,
+                "notes": payload.notes or f"Total budget updated from ₹{old_budget:,.0f} to ₹{new_budget:,.0f}"
+            })
+            
+        update_fields["history"] = history
+        
+        training_investments_collection.update_one(
+            {"_id": prog["_id"]},
+            {"$set": update_fields}
+        )
+        
+        updated_prog = training_investments_collection.find_one({"_id": prog["_id"]})
+        calc = calculate_investment_utilization(updated_prog)
+        
+        return {
+            "status": "success",
+            "message": "Training investment settings updated successfully!",
+            "program_id": str(prog["_id"]),
+            "utilization": calc
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.post("/api/company/training-investments/allocate-candidate")
+def allocate_candidate_to_investment(payload: TrainingInvestmentAllocate):
+    """
+    Part 4 & Part 5: Automatic Fund Distribution and Budget Limit Enforcement.
+    Blocks allocation if remaining budget < current cost per candidate.
+    """
+    try:
+        if not ObjectId.is_valid(payload.program_id):
+            raise HTTPException(status_code=400, detail="Invalid program ID")
+            
+        prog = training_investments_collection.find_one({"_id": ObjectId(payload.program_id)})
+        if not prog:
+            raise HTTPException(status_code=404, detail="Training investment program not found")
+            
+        cand = find_candidate_by_id_or_email(payload.candidate_id, payload.candidate_email)
+        if not cand:
+            raise HTTPException(status_code=404, detail="Candidate not found")
+            
+        cand_id_str = str(cand["_id"])
+        cand_email = cand.get("email", "").strip().lower()
+        
+        allocated = prog.get("allocated_candidates", []) or []
+        
+        # Prevent duplicate allocation to the same program
+        if any(str(c.get("candidate_id")) == cand_id_str or (c.get("candidate_email") and c.get("candidate_email").strip().lower() == cand_email) for c in allocated):
+            raise HTTPException(status_code=400, detail="Candidate is already allocated to this training investment.")
+            
+        calc = calculate_investment_utilization(prog)
+        current_cost = calc["cost_per_candidate"]
+        remaining = calc["remaining_budget"]
+        
+        if remaining < current_cost or remaining <= 0:
+            raise HTTPException(
+                status_code=400,
+                detail="Training investment budget exhausted."
+            )
+            
+        now_str = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+        alloc_entry = {
+            "candidate_id": cand_id_str,
+            "candidate_name": cand.get("name", "Candidate"),
+            "candidate_email": cand_email,
+            "allocated_amount": current_cost,
+            "allocated_at": now_str,
+            "training_status": "Training Completed" if (cand.get("training_progress", 0) >= 100 or cand.get("certified")) else "In Training"
+        }
+        
+        allocated.append(alloc_entry)
+        
+        training_investments_collection.update_one(
+            {"_id": prog["_id"]},
+            {
+                "$set": {
+                    "allocated_candidates": allocated,
+                    "updated_at": now_str
+                }
+            }
+        )
+        
+        candidates_collection.update_one(
+            {"_id": cand["_id"]},
+            {
+                "$set": {
+                    "training_investment": {
+                        "program_id": str(prog["_id"]),
+                        "course_name": prog.get("course_name"),
+                        "funding_source": prog.get("funding_source"),
+                        "training_provider": prog.get("training_provider", "Corporate L&D Academy"),
+                        "allocated_amount": current_cost,
+                        "training_status": alloc_entry["training_status"],
+                        "allocated_at": datetime.utcnow().strftime("%Y-%m-%d")
+                    }
+                }
+            }
+        )
+        
+        updated_prog = training_investments_collection.find_one({"_id": prog["_id"]})
+        new_calc = calculate_investment_utilization(updated_prog)
+        
+        return {
+            "status": "success",
+            "message": f"Successfully allocated ₹{current_cost:,.0f} training investment to {cand.get('name')}!",
+            "allocation": alloc_entry,
+            "utilization": new_calc
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.get("/api/admin/training-investments")
+def get_admin_training_investments(
+    admin_token: Optional[str] = Header(None, alias="X-Admin-Token"),
+    token: Optional[str] = Query(None)
+):
+    """
+    Part 8: Admin Portal Training Investment Overview.
+    Provides broader multi-company, multi-course matrix, funding sources, and audit trail.
+    """
+    try:
+        programs = list(training_investments_collection.find({}))
+        
+        total_budget = 0.0
+        total_utilized = 0.0
+        total_funded_learners = 0
+        
+        rows = []
+        audit_history = []
+        
+        for p in programs:
+            calc = calculate_investment_utilization(p)
+            roi = calculate_training_career_connection(p)
+            
+            total_budget += calc["total_budget"]
+            total_utilized += calc["amount_utilized"]
+            total_funded_learners += calc["candidates_funded"]
+            
+            rows.append({
+                "id": str(p["_id"]),
+                "company": p.get("company_name"),
+                "course": p.get("course_name"),
+                "funding_source": p.get("funding_source"),
+                "total_budget": calc["total_budget"],
+                "cost_per_candidate": calc["cost_per_candidate"],
+                "candidates_funded": calc["candidates_funded"],
+                "amount_utilized": calc["amount_utilized"],
+                "remaining_budget": calc["remaining_budget"],
+                "budget_exhausted": calc["budget_exhausted"],
+                "utilization_rate": calc["utilization_rate"],
+                "roi_metrics": roi,
+                "history": p.get("history", []) or []
+            })
+            
+            for h in p.get("history", []):
+                audit_history.append({
+                    "program": f"{p.get('company_name')} - {p.get('course_name')}",
+                    **h
+                })
+                
+        total_remaining = max(0.0, total_budget - total_utilized)
+        audit_history.sort(key=lambda x: x.get("timestamp", ""), reverse=True)
+        
+        return {
+            "status": "success",
+            "summary": {
+                "total_training_budget": total_budget,
+                "total_utilized": total_utilized,
+                "total_remaining": total_remaining,
+                "total_funded_learners": total_funded_learners,
+                "programs_count": len(programs)
+            },
+            "programs": rows,
+            "audit_history": audit_history[:50]
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/candidates")
 def get_candidates():
