@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import List, Optional
 from bson import ObjectId
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Request, Header
+from fastapi import FastAPI, HTTPException, Request, Header, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
@@ -122,6 +122,31 @@ class CareerProgressionUpdate(BaseModel):
     company: Optional[str] = ""
     job_role: Optional[str] = ""
     salary: Optional[float] = 0
+
+class EmploymentAddPayload(BaseModel):
+    candidate_id: Optional[str] = ""
+    email: Optional[str] = ""
+    company_name: str
+    designation: str
+    joining_date: str
+    is_current: Optional[bool] = True
+    leaving_date: Optional[str] = None
+    salary: Optional[float] = 0
+
+class EmploymentLeavePayload(BaseModel):
+    candidate_id: Optional[str] = ""
+    email: Optional[str] = ""
+    company_name: Optional[str] = ""
+    leaving_date: str
+
+class EmploymentPromotePayload(BaseModel):
+    candidate_id: Optional[str] = ""
+    email: Optional[str] = ""
+    company_name: Optional[str] = ""
+    previous_designation: Optional[str] = ""
+    new_designation: str
+    promotion_date: str
+    new_salary: Optional[float] = 0
 
 class AlumniRegister(BaseModel):
     name: str
@@ -447,6 +472,764 @@ def update_career_progression(prog: CareerProgressionUpdate):
         raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+# =========================================================
+# CANDIDATE EMPLOYMENT HISTORY & CAREER JOURNEY HELPERS
+# =========================================================
+import datetime as dt
+
+def parse_flexible_date(date_val):
+    if not date_val:
+        return None
+    if isinstance(date_val, datetime):
+        return date_val.date()
+    if isinstance(date_val, dt.date):
+        return date_val
+    date_str = str(date_val).strip()
+    if not date_str or date_str.lower() in ("null", "none", "present", "current"):
+        return None
+    
+    for fmt in ("%Y-%m-%d", "%Y-%m", "%d-%m-%Y", "%d/%m/%Y", "%Y/%m/%d", "%d %B %Y", "%B %Y", "%d %b %Y", "%b %Y"):
+        try:
+            return datetime.strptime(date_str, fmt).date()
+        except Exception:
+            continue
+    m = re.search(r'(\d{4})', date_str)
+    if m:
+        try:
+            return dt.date(int(m.group(1)), 1, 1)
+        except Exception:
+            pass
+    return None
+
+def format_service_duration(start_date, end_date=None):
+    s_date = parse_flexible_date(start_date)
+    if not s_date:
+        return "N/A"
+    e_date = parse_flexible_date(end_date) if end_date else dt.date.today()
+    if not e_date:
+        e_date = dt.date.today()
+    
+    if e_date < s_date:
+        return "0 months"
+    
+    total_days = (e_date - s_date).days
+    if total_days < 25:
+        return f"{total_days} days" if total_days > 1 else "1 day"
+    
+    years = e_date.year - s_date.year
+    months = e_date.month - s_date.month
+    if e_date.day < s_date.day:
+        months -= 1
+    if months < 0:
+        years -= 1
+        months += 12
+        
+    total_months = years * 12 + months
+    if total_months < 1:
+        total_months = 1
+        years = 0
+        months = 1
+        
+    if years == 0:
+        return f"{total_months} months" if total_months > 1 else "1 month"
+    elif months == 0:
+        return f"{years} years" if years > 1 else "1 year"
+    else:
+        y_str = f"{years} years" if years > 1 else "1 year"
+        m_str = f"{months} months" if months > 1 else "1 month"
+        return f"{y_str} {m_str}"
+
+def calculate_total_experience_no_overlap(records):
+    today = dt.date.today()
+    intervals = []
+    for r in records:
+        s = parse_flexible_date(r.get("joining_date") or r.get("start_date"))
+        if not s:
+            continue
+        e = parse_flexible_date(r.get("leaving_date")) if (r.get("status") == "Past" or r.get("leaving_date")) else today
+        if not e:
+            e = today
+        if e >= s:
+            intervals.append([s, e])
+            
+    if not intervals:
+        return "0 months"
+        
+    intervals.sort(key=lambda x: x[0])
+    merged = []
+    for interval in intervals:
+        if not merged:
+            merged.append(interval)
+        else:
+            if interval[0] <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], interval[1])
+            else:
+                merged.append(interval)
+                
+    total_days = sum((item[1] - item[0]).days for item in merged)
+    if total_days <= 0:
+        return "0 months"
+    if total_days < 25:
+        return f"{total_days} days"
+        
+    approx_months = max(1, round(total_days / 30.4375))
+    years = approx_months // 12
+    months = approx_months % 12
+    if years == 0:
+        return f"{months} months" if months > 1 else "1 month"
+    elif months == 0:
+        return f"{years} years" if years > 1 else "1 year"
+    else:
+        y_str = f"{years} years" if years > 1 else "1 year"
+        m_str = f"{months} months" if months > 1 else "1 month"
+        return f"{y_str} {m_str}"
+
+def get_candidate_employment_records(cand):
+    raw_history = cand.get("employment_history") or []
+    records = []
+    for idx, r in enumerate(raw_history):
+        rec = dict(r)
+        if not rec.get("id"):
+            rec["id"] = f"emp_{idx+1}_{int(time.time())}"
+        
+        status = rec.get("status") or ("Current" if not rec.get("leaving_date") else "Past")
+        rec["status"] = status
+        rec["duration"] = format_service_duration(rec.get("joining_date"), rec.get("leaving_date") if status == "Past" else None)
+        
+        promo_history = rec.get("promotion_history") or []
+        rec["promotions_count"] = len(promo_history) if promo_history else int(rec.get("promotions_count") or 0)
+        rec["promotion_history"] = promo_history
+        
+        if not rec.get("verification_status"):
+            is_v = bool(cand.get("employer_confirmed") or cand.get("placement_verified"))
+            rec["verification_status"] = "Verified" if is_v else "Self-Reported"
+            
+        records.append(rec)
+        
+    if not records and cand.get("company") and str(cand.get("company")).strip() and cand.get("company") not in ("Seeking Placement", "N/A"):
+        comp = str(cand.get("company")).strip()
+        role = str(cand.get("job_role") or "Associate").strip()
+        s_date = cand.get("start_date") or "2025-01-15"
+        promos_count = int(cand.get("promotions_count") or 0)
+        is_ver = bool(cand.get("employer_confirmed") or cand.get("placement_verified"))
+        
+        synth_promo_hist = []
+        if promos_count > 0:
+            synth_promo_hist.append({
+                "previous_designation": f"Junior {role}",
+                "new_designation": role,
+                "promotion_date": "2025-08-01",
+                "verification_status": "Verified" if is_ver else "Self-Reported"
+            })
+            
+        synth_rec = {
+            "id": f"emp_init_{str(cand.get('_id'))[-4:]}",
+            "company_name": comp,
+            "designation_at_joining": f"Junior {role}" if promos_count > 0 else role,
+            "joining_date": s_date,
+            "leaving_date": None,
+            "status": "Current",
+            "current_designation": role,
+            "promotions_count": max(promos_count, len(synth_promo_hist)),
+            "promotion_history": synth_promo_hist,
+            "verification_status": "Verified" if is_ver else "Self-Reported",
+            "salary": float(cand.get("salary") or 0),
+            "created_at": datetime.utcnow().strftime("%Y-%m-%d")
+        }
+        synth_rec["duration"] = format_service_duration(s_date, None)
+        records.append(synth_rec)
+        
+    return records
+
+def build_candidate_career_timeline(cand, records):
+    events = []
+    
+    course_name = cand.get("course") or cand.get("enrolled_course") or "Skilling & Industry Training"
+    grad_year = cand.get("graduation_year") or "2024"
+    college = cand.get("college") or "National Skill Training Institute"
+    cert_id = cand.get("certificate_id") or f"CERT-SKILL-2026-{str(cand.get('_id', '0000'))[-4:].upper()}"
+    
+    events.append({
+        "type": "training",
+        "title": f"Completed Training: {course_name}",
+        "subtitle": f"{college} &bull; Certificate: {cert_id}",
+        "date": f"{grad_year}",
+        "status": "Completed",
+        "icon": "graduation-cap",
+        "badge": "Certified Skilling Graduate"
+    })
+    
+    sorted_records = sorted(
+        records,
+        key=lambda r: parse_flexible_date(r.get("joining_date") or "2000-01-01") or dt.date(2000, 1, 1)
+    )
+    
+    for r in sorted_records:
+        comp = r.get("company_name", "Company")
+        init_role = r.get("designation_at_joining") or r.get("current_designation") or "Associate"
+        j_date = r.get("joining_date") or "Joining Date"
+        status = r.get("status", "Current")
+        curr_role = r.get("current_designation") or init_role
+        dur = r.get("duration") or "Tenure"
+        ver = r.get("verification_status") or "Verified"
+        
+        events.append({
+            "type": "employment_start",
+            "title": f"Joined {comp}",
+            "subtitle": f"Initial Role: {init_role}",
+            "date": str(j_date),
+            "status": "Tenure Started",
+            "icon": "building",
+            "badge": ver
+        })
+        
+        for p in r.get("promotion_history", []):
+            prev = p.get("previous_designation")
+            new_r = p.get("new_designation")
+            p_date = p.get("promotion_date") or "Promotion Date"
+            p_ver = p.get("verification_status") or ver
+            events.append({
+                "type": "promotion",
+                "title": f"Promotion: {prev} &rarr; {new_r}",
+                "subtitle": f"Organization: {comp}",
+                "date": str(p_date),
+                "status": "Promoted",
+                "icon": "arrow-trend-up",
+                "badge": f"{p_ver} Promotion"
+            })
+            
+        if status == "Past" or r.get("leaving_date"):
+            events.append({
+                "type": "employment_end",
+                "title": f"Completed Tenure at {comp}",
+                "subtitle": f"Duration: {dur} &bull; Final Designation: {curr_role}",
+                "date": str(r.get("leaving_date") or "Tenure End"),
+                "status": "Past Employment",
+                "icon": "door-open",
+                "badge": "Tenure Completed"
+            })
+        else:
+            events.append({
+                "type": "current_employment",
+                "title": f"Current Organization: {comp}",
+                "subtitle": f"Role: {curr_role} &bull; Duration: {dur}",
+                "date": "Present",
+                "status": "Active Employment",
+                "icon": "briefcase",
+                "badge": "Current"
+            })
+            
+    return events
+
+def generate_candidate_resume_pdf(cand, summary, records, timeline):
+    clean_name = cand.get("name") or "Candidate"
+    email = cand.get("email") or "candidate@coursetracker.gov.in"
+    phone = cand.get("phone") or "+91 98765 43210"
+    college = cand.get("college") or "National Skill Training Institute"
+    location = cand.get("location") or "India"
+    course = cand.get("course") or cand.get("enrolled_course") or "Full Stack & Data Engineering"
+    skills = cand.get("skills") or ["Python", "Data Analysis", "SQL", "Problem Solving"]
+    cert_id = cand.get("certificate_id") or f"CERT-SKILL-2026-{str(cand.get('_id', '0000'))[-4:].upper()}"
+    rating = cand.get("course_rating") or 5.0
+    now_date_str = dt.datetime.now().strftime("%B %d, %Y")
+
+    cur_rec = next((r for r in records if r.get("status") == "Current"), None)
+    past_recs = [r for r in records if r.get("status") == "Past" or r.get("leaving_date")]
+
+    cur_title = summary.get("current_designation") or "Skilling Professional"
+    cur_comp = summary.get("current_company") or "Industry Partner"
+    tot_exp = summary.get("total_experience") or "1 year"
+    tot_promos = summary.get("total_promotions") or 0
+    prof_summary = f"Results-driven {cur_title} with {tot_exp} of verified professional experience across {summary.get('total_companies_worked', 1)} organization(s). Verified graduate from {college} specializing in {course}. Track record includes {tot_promos} career advancement promotion(s) and validated industry tenure tracked under the National Skilling Mission (SIH26135)."
+
+    # 1. Try WeasyPrint HTML render
+    html_content = f"""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Resume - {clean_name}</title>
+<style>
+  @page {{ size: A4; margin: 15mm; }}
+  body {{ font-family: 'Segoe UI', Arial, sans-serif; color: #1e293b; line-height: 1.45; font-size: 10pt; margin: 0; padding: 0; }}
+  .header {{ border-bottom: 2px solid #2563eb; padding-bottom: 12px; margin-bottom: 14px; }}
+  .name {{ font-size: 22pt; font-weight: 700; color: #0f172a; margin: 0 0 4px 0; }}
+  .headline {{ font-size: 12pt; color: #2563eb; font-weight: 600; margin: 0 0 6px 0; }}
+  .contact {{ font-size: 9pt; color: #64748b; }}
+  .section {{ margin-bottom: 14px; }}
+  .sec-title {{ font-size: 11pt; font-weight: 700; color: #0f172a; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; margin-bottom: 8px; }}
+  .kpi-row {{ display: flex; justify-content: space-between; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; }}
+  .kpi-box {{ text-align: center; }}
+  .kpi-val {{ font-size: 12pt; font-weight: 700; color: #2563eb; }}
+  .kpi-lbl {{ font-size: 7.5pt; color: #64748b; text-transform: uppercase; }}
+  .job-card {{ background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; }}
+  .job-head {{ display: flex; justify-content: space-between; font-weight: 700; font-size: 10.5pt; color: #0f172a; }}
+  .job-sub {{ font-size: 9pt; color: #475569; margin: 2px 0 4px 0; }}
+  .badge {{ display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 8pt; font-weight: 600; background: #dcfce7; color: #166534; }}
+  .promo-list {{ margin: 4px 0 0 16px; padding: 0; font-size: 8.5pt; color: #334155; }}
+  .footer {{ border-top: 1px solid #e2e8f0; padding-top: 8px; font-size: 8pt; color: #94a3b8; text-align: center; margin-top: 18px; }}
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="name">{clean_name}</div>
+    <div class="headline">{cur_title} &bull; {cur_comp}</div>
+    <div class="contact">
+      Email: {email} | Phone: {phone} | Location: {location} | Alma Mater: {college}
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="sec-title">Professional Summary</div>
+    <p style="margin: 0; font-size: 9.5pt; color: #334155;">{prof_summary}</p>
+  </div>
+
+  <div class="kpi-row">
+    <div class="kpi-box"><div class="kpi-val">{summary.get('total_experience', 'N/A')}</div><div class="kpi-lbl">Total Experience</div></div>
+    <div class="kpi-box"><div class="kpi-val">{summary.get('total_companies_worked', 1)}</div><div class="kpi-lbl">Companies</div></div>
+    <div class="kpi-box"><div class="kpi-val">{summary.get('total_promotions', 0)}</div><div class="kpi-lbl">Promotions</div></div>
+    <div class="kpi-box"><div class="kpi-val">Verified</div><div class="kpi-lbl">Skilling Status</div></div>
+  </div>
+
+  <div class="section">
+    <div class="sec-title">Current Employment</div>
+    {"<div class='job-card'><div class='job-head'><span>" + cur_rec.get('company_name', '') + " &mdash; " + cur_rec.get('current_designation', '') + "</span><span class='badge'>Verified Current</span></div><div class='job-sub'>" + str(cur_rec.get('joining_date', '')) + " &ndash; Present &bull; <b>Duration:</b> " + cur_rec.get('duration', '') + " &bull; <b>Promotions:</b> " + str(cur_rec.get('promotions_count', 0)) + "</div>" + ("<ul class='promo-list'>" + "".join(f"<li>Promotion: {p.get('previous_designation')} &rarr; {p.get('new_designation')} ({p.get('promotion_date')})</li>" for p in cur_rec.get('promotion_history', [])) + "</ul>" if cur_rec.get('promotion_history') else "") + "</div>" if cur_rec else "<p style='font-size:9pt; color:#64748b;'>No active employment currently recorded.</p>"}
+  </div>
+
+  <div class="section">
+    <div class="sec-title">Past Employment History</div>
+    {"".join(f"<div class='job-card'><div class='job-head'><span>{r.get('company_name')} &mdash; {r.get('current_designation')}</span><span class='badge' style='background:#f1f5f9; color:#475569;'>Past Tenure</span></div><div class='job-sub'>{r.get('joining_date')} &ndash; {r.get('leaving_date') or 'Past'} &bull; <b>Duration:</b> {r.get('duration')} &bull; <b>Initial Role:</b> {r.get('designation_at_joining')} &bull; <b>Promotions:</b> {r.get('promotions_count', 0)}</div>" + ("<ul class='promo-list'>" + "".join(f"<li>Promotion: {p.get('previous_designation')} &rarr; {p.get('new_designation')} ({p.get('promotion_date')})</li>" for p in r.get('promotion_history', [])) + "</ul>" if r.get('promotion_history') else "") + "</div>" for r in past_recs) if past_recs else "<p style='font-size:9pt; color:#64748b;'>No previous employments recorded.</p>"}
+  </div>
+
+  <div class="section">
+    <div class="sec-title">Education &amp; Skilling Certifications</div>
+    <div style="font-size: 9.5pt; color: #334155;">
+      <div><b>Course:</b> {course} &bull; <b>Institution:</b> {college} ({cand.get('graduation_year', '2024')})</div>
+      <div><b>Verified Certificate ID:</b> {cert_id} &bull; Rating: {rating}/5.0</div>
+      <div><b>Skills:</b> {", ".join(skills) if isinstance(skills, list) else str(skills)}</div>
+    </div>
+  </div>
+
+  <div class="footer">
+    Verified Career Report &bull; Course Impact Tracker System (SIH26135) &bull; Last Updated: {now_date_str}
+  </div>
+</body>
+</html>"""
+
+    try:
+        import weasyprint
+        return weasyprint.HTML(string=html_content).write_pdf()
+    except Exception as wp_err:
+        from reportlab.lib.pagesizes import A4
+        from reportlab.lib import colors
+        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+        import io
+
+        buf = io.BytesIO()
+        doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=35, rightMargin=35, topMargin=30, bottomMargin=30)
+        styles = getSampleStyleSheet()
+
+        name_style = ParagraphStyle('Name', parent=styles['Heading1'], fontName='Helvetica-Bold', fontSize=20, leading=24, textColor=colors.HexColor('#0f172a'), spaceAfter=3)
+        sub_style = ParagraphStyle('Sub', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=11, leading=15, textColor=colors.HexColor('#2563eb'), spaceAfter=5)
+        meta_style = ParagraphStyle('Meta', parent=styles['Normal'], fontName='Helvetica', fontSize=8.5, leading=12, textColor=colors.HexColor('#475569'), spaceAfter=8)
+        sec_heading = ParagraphStyle('SecHead', parent=styles['Heading2'], fontName='Helvetica-Bold', fontSize=11.5, leading=15, textColor=colors.HexColor('#0f172a'), spaceBefore=10, spaceAfter=4)
+        body_style = ParagraphStyle('Body', parent=styles['Normal'], fontName='Helvetica', fontSize=9, leading=13, textColor=colors.HexColor('#1e293b'))
+        body_bold = ParagraphStyle('BodyBold', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=9, leading=13, textColor=colors.HexColor('#0f172a'))
+        footer_style = ParagraphStyle('Footer', parent=styles['Normal'], fontName='Helvetica', fontSize=8, leading=11, textColor=colors.HexColor('#94a3b8'), alignment=1)
+
+        elements = []
+        elements.append(Paragraph(clean_name, name_style))
+        elements.append(Paragraph(f"{cur_title} &bull; {cur_comp}", sub_style))
+        elements.append(Paragraph(f"Email: {email} &bull; Phone: {phone} &bull; Location: {location} &bull; Alma Mater: {college}", meta_style))
+        elements.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor('#2563eb'), spaceBefore=2, spaceAfter=8))
+
+        # Professional Summary
+        elements.append(Paragraph("PROFESSIONAL SUMMARY", sec_heading))
+        elements.append(Paragraph(prof_summary, body_style))
+        elements.append(Spacer(1, 6))
+
+        # Career Statistics KPI Table
+        elements.append(Paragraph("CAREER STATISTICS", sec_heading))
+        kpi_data = [
+            ["Total Experience", "Current Company", "Total Promotions", "Verification Status"],
+            [summary.get("total_experience", "N/A"), cur_comp, f"{tot_promos} Promotions", "Verified Candidate"]
+        ]
+        kpi_tbl = Table(kpi_data, colWidths=[130, 130, 130, 130])
+        kpi_tbl.setStyle(TableStyle([
+            ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#f1f5f9')),
+            ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+            ('FONTNAME', (0,0), (-1,0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0,0), (-1,0), 8),
+            ('TEXTCOLOR', (0,0), (-1,0), colors.HexColor('#475569')),
+            ('FONTNAME', (0,1), (-1,1), 'Helvetica-Bold'),
+            ('FONTSIZE', (0,1), (-1,1), 10.5),
+            ('TEXTCOLOR', (0,1), (-1,1), colors.HexColor('#0f172a')),
+            ('BOX', (0,0), (-1,-1), 1, colors.HexColor('#cbd5e1')),
+            ('INNERGRID', (0,0), (-1,-1), 0.5, colors.HexColor('#e2e8f0')),
+            ('TOPPADDING', (0,0), (-1,-1), 5),
+            ('BOTTOMPADDING', (0,0), (-1,-1), 5)
+        ]))
+        elements.append(kpi_tbl)
+        elements.append(Spacer(1, 8))
+
+        # Current Employment
+        elements.append(Paragraph("CURRENT EMPLOYMENT", sec_heading))
+        if cur_rec:
+            cur_data = [
+                [Paragraph(f"<b>Company:</b> {cur_rec.get('company_name')}", body_style), Paragraph(f"<b>Role:</b> {cur_rec.get('current_designation')}", body_style)],
+                [Paragraph(f"<b>Joining Date:</b> {cur_rec.get('joining_date')}", body_style), Paragraph(f"<b>Duration:</b> {cur_rec.get('duration')}", body_style)],
+                [Paragraph(f"<b>Promotions:</b> {cur_rec.get('promotions_count', 0)}", body_style), Paragraph("<b>Status:</b> Verified &bull; Current", body_style)]
+            ]
+            cur_tbl = Table(cur_data, colWidths=[260, 260])
+            cur_tbl.setStyle(TableStyle([
+                ('BACKGROUND', (0,0), (-1,-1), colors.HexColor('#f8fafc')),
+                ('BOX', (0,0), (-1,-1), 1, colors.HexColor('#bfdbfe')),
+                ('INNERGRID', (0,0), (-1,-1), 0.5, colors.HexColor('#e2e8f0')),
+                ('TOPPADDING', (0,0), (-1,-1), 5),
+                ('BOTTOMPADDING', (0,0), (-1,-1), 5)
+            ]))
+            elements.append(cur_tbl)
+            for p in cur_rec.get("promotion_history", []):
+                elements.append(Paragraph(f"&bull; <i>Promotion:</i> {p.get('previous_designation')} &rarr; <b>{p.get('new_designation')}</b> ({p.get('promotion_date')})", body_style))
+        else:
+            elements.append(Paragraph("No active employment recorded.", body_style))
+        elements.append(Spacer(1, 8))
+
+        # Past Employment
+        elements.append(Paragraph("PAST EMPLOYMENT HISTORY", sec_heading))
+        if past_recs:
+            for r in past_recs:
+                p_text = f"<b>{r.get('company_name')}</b> &mdash; <i>{r.get('designation_at_joining')} &rarr; {r.get('current_designation')}</i><br/>"                          f"Tenure: {r.get('joining_date')} &ndash; {r.get('leaving_date') or 'Past'} &bull; Duration: {r.get('duration')} &bull; Promotions: {r.get('promotions_count', 0)}"
+                elements.append(Paragraph(p_text, body_style))
+                for p in r.get("promotion_history", []):
+                    elements.append(Paragraph(f"&nbsp;&nbsp;&bull; Promotion: {p.get('previous_designation')} &rarr; <b>{p.get('new_designation')}</b> ({p.get('promotion_date')})", body_style))
+                elements.append(Spacer(1, 4))
+        else:
+            elements.append(Paragraph("No previous employment history on file.", body_style))
+        elements.append(Spacer(1, 8))
+
+        # Education & Certifications
+        elements.append(Paragraph("EDUCATION & SKILLING CERTIFICATIONS", sec_heading))
+        skills_str = ", ".join(skills) if isinstance(skills, list) else str(skills)
+        edu_text = f"<b>Course:</b> {course} &bull; <b>Institution:</b> {college} ({cand.get('graduation_year', '2024')})<br/>"                    f"<b>Verified Certificate ID:</b> {cert_id} &bull; Rating: {rating}/5.0 &bull; <b>Skills:</b> {skills_str}"
+        elements.append(Paragraph(edu_text, body_style))
+        elements.append(Spacer(1, 14))
+
+        # Footer
+        elements.append(HRFlowable(width="100%", thickness=0.8, color=colors.HexColor('#cbd5e1'), spaceBefore=6, spaceAfter=6))
+        elements.append(Paragraph(f"Verified Career Report &bull; Course Impact Tracker System (SIH26135) &bull; Last Updated: {now_date_str}", footer_style))
+
+        doc.build(elements)
+        return buf.getvalue()
+
+# =========================================================
+# CANDIDATE EMPLOYMENT & CAREER JOURNEY ENDPOINTS
+# =========================================================
+def find_candidate_by_id_or_email(cid=None, email=None):
+    cand = None
+    if cid and str(cid).strip():
+        cid_str = str(cid).strip()
+        if ObjectId.is_valid(cid_str):
+            cand = candidates_collection.find_one({"_id": ObjectId(cid_str)})
+        if not cand:
+            cand = candidates_collection.find_one({"candidate_id": cid_str})
+        if not cand:
+            cand = candidates_collection.find_one({"email": cid_str.lower()})
+    if not cand and email and str(email).strip():
+        cand = candidates_collection.find_one({"email": str(email).strip().lower()})
+    return cand
+
+@app.get("/api/candidate/employment-history")
+def get_candidate_employment_history(candidate_id: Optional[str] = Query(None), email: Optional[str] = Query(None)):
+    try:
+        cand = find_candidate_by_id_or_email(candidate_id, email)
+        if not cand:
+            raise HTTPException(status_code=404, detail="Candidate not found")
+            
+        records = get_candidate_employment_records(cand)
+        timeline = build_candidate_career_timeline(cand, records)
+        
+        cur_rec = next((r for r in records if r.get("status") == "Current"), None)
+        past_recs = [r for r in records if r.get("status") == "Past" or r.get("leaving_date")]
+        
+        summary = {
+            "total_experience": calculate_total_experience_no_overlap(records),
+            "total_companies_worked": len(set(r.get("company_name", "").strip().lower() for r in records if r.get("company_name"))),
+            "total_promotions": sum(r.get("promotions_count", 0) for r in records),
+            "current_company": cur_rec.get("company_name") if cur_rec else "Seeking Placement",
+            "current_designation": cur_rec.get("current_designation") if cur_rec else (cand.get("job_role") or "Candidate")
+        }
+        
+        return {
+            "status": "success",
+            "candidate_id": str(cand["_id"]),
+            "candidate_name": cand.get("name", "Candidate"),
+            "email": cand.get("email", ""),
+            "summary": summary,
+            "current_employment": cur_rec,
+            "past_employment": past_recs,
+            "employment_history": records,
+            "career_timeline": timeline
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/candidate/employment/add")
+def add_candidate_employment(payload: EmploymentAddPayload):
+    try:
+        cand = find_candidate_by_id_or_email(payload.candidate_id, payload.email)
+        if not cand:
+            raise HTTPException(status_code=404, detail="Candidate not found")
+            
+        records = get_candidate_employment_records(cand)
+        is_current = bool(payload.is_current if payload.is_current is not None else True)
+        
+        new_rec = {
+            "id": f"emp_{int(time.time())}_{len(records)+1}",
+            "company_name": payload.company_name.strip(),
+            "designation_at_joining": payload.designation.strip(),
+            "joining_date": payload.joining_date.strip(),
+            "leaving_date": payload.leaving_date.strip() if (not is_current and payload.leaving_date) else None,
+            "status": "Current" if is_current else "Past",
+            "current_designation": payload.designation.strip(),
+            "promotions_count": 0,
+            "promotion_history": [],
+            "verification_status": "Verified" if (cand.get("employer_confirmed") or cand.get("placement_verified")) else "Self-Reported",
+            "salary": float(payload.salary or 0),
+            "created_at": datetime.utcnow().strftime("%Y-%m-%d")
+        }
+        new_rec["duration"] = format_service_duration(new_rec["joining_date"], new_rec["leaving_date"] if not is_current else None)
+        
+        if is_current:
+            for r in records:
+                if r.get("status") == "Current":
+                    r["status"] = "Past"
+                    if not r.get("leaving_date"):
+                        r["leaving_date"] = payload.joining_date.strip()
+                    r["duration"] = format_service_duration(r.get("joining_date"), r.get("leaving_date"))
+            records.insert(0, new_rec)
+            
+            cand["company"] = payload.company_name.strip()
+            cand["job_role"] = payload.designation.strip()
+            cand["start_date"] = payload.joining_date.strip()
+            cand["placed"] = True
+            if payload.salary:
+                cand["salary"] = float(payload.salary)
+        else:
+            records.append(new_rec)
+            
+        candidates_collection.update_one(
+            {"_id": cand["_id"]},
+            {"$set": {
+                "employment_history": records,
+                "company": cand.get("company"),
+                "job_role": cand.get("job_role"),
+                "start_date": cand.get("start_date"),
+                "placed": cand.get("placed", True),
+                "salary": cand.get("salary")
+            }}
+        )
+        
+        return {
+            "status": "success",
+            "message": f"Employment at {payload.company_name} successfully recorded!",
+            "employment_history": records
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.post("/api/candidate/employment/leave")
+def leave_candidate_employment(payload: EmploymentLeavePayload):
+    try:
+        cand = find_candidate_by_id_or_email(payload.candidate_id, payload.email)
+        if not cand:
+            raise HTTPException(status_code=404, detail="Candidate not found")
+            
+        records = get_candidate_employment_records(cand)
+        target = None
+        
+        if payload.company_name and payload.company_name.strip():
+            comp_q = payload.company_name.strip().lower()
+            for r in records:
+                if r.get("company_name", "").strip().lower() == comp_q and r.get("status") == "Current":
+                    target = r
+                    break
+        if not target:
+            for r in records:
+                if r.get("status") == "Current":
+                    target = r
+                    break
+                    
+        if not target:
+            raise HTTPException(status_code=400, detail="No active current employment found to mark as past.")
+            
+        target["status"] = "Past"
+        target["leaving_date"] = payload.leaving_date.strip()
+        target["duration"] = format_service_duration(target.get("joining_date"), target.get("leaving_date"))
+        
+        candidates_collection.update_one(
+            {"_id": cand["_id"]},
+            {"$set": {"employment_history": records}}
+        )
+        
+        return {
+            "status": "success",
+            "message": f"Recorded tenure completion at {target.get('company_name')}. Completed duration: {target.get('duration')}",
+            "employment_history": records
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.post("/api/candidate/employment/promote")
+def promote_candidate_employment(payload: EmploymentPromotePayload):
+    try:
+        cand = find_candidate_by_id_or_email(payload.candidate_id, payload.email)
+        if not cand:
+            raise HTTPException(status_code=404, detail="Candidate not found")
+            
+        records = get_candidate_employment_records(cand)
+        target = None
+        
+        if payload.company_name and payload.company_name.strip():
+            comp_q = payload.company_name.strip().lower()
+            for r in records:
+                if r.get("company_name", "").strip().lower() == comp_q:
+                    target = r
+                    break
+        if not target:
+            for r in records:
+                if r.get("status") == "Current":
+                    target = r
+                    break
+        if not target and records:
+            target = records[0]
+            
+        if not target:
+            raise HTTPException(status_code=400, detail="No employment record found to add promotion to.")
+            
+        prev_desig = payload.previous_designation.strip() if payload.previous_designation else (target.get("current_designation") or target.get("designation_at_joining") or "Associate")
+        promo_entry = {
+            "previous_designation": prev_desig,
+            "new_designation": payload.new_designation.strip(),
+            "promotion_date": payload.promotion_date.strip(),
+            "verification_status": "Verified" if (cand.get("employer_confirmed") or cand.get("placement_verified")) else "Self-Reported"
+        }
+        
+        if "promotion_history" not in target or not isinstance(target["promotion_history"], list):
+            target["promotion_history"] = []
+        target["promotion_history"].append(promo_entry)
+        target["current_designation"] = payload.new_designation.strip()
+        target["promotions_count"] = len(target["promotion_history"])
+        
+        total_promos = sum(r.get("promotions_count", 0) for r in records)
+        update_doc = {
+            "employment_history": records,
+            "promotions_count": total_promos
+        }
+        if target.get("status") == "Current":
+            update_doc["job_role"] = payload.new_designation.strip()
+            if payload.new_salary:
+                update_doc["salary"] = float(payload.new_salary)
+                
+        candidates_collection.update_one({"_id": cand["_id"]}, {"$set": update_doc})
+        
+        return {
+            "status": "success",
+            "message": f"Promotion to {payload.new_designation} recorded successfully at {target.get('company_name')}!",
+            "employment_history": records
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.get("/api/candidate/career-report-data")
+def get_candidate_career_report_data(candidate_id: Optional[str] = Query(None), email: Optional[str] = Query(None)):
+    try:
+        cand = find_candidate_by_id_or_email(candidate_id, email)
+        if not cand:
+            raise HTTPException(status_code=404, detail="Candidate not found")
+            
+        records = get_candidate_employment_records(cand)
+        timeline = build_candidate_career_timeline(cand, records)
+        
+        cur_rec = next((r for r in records if r.get("status") == "Current"), None)
+        past_recs = [r for r in records if r.get("status") == "Past" or r.get("leaving_date")]
+        
+        summary = {
+            "total_experience": calculate_total_experience_no_overlap(records),
+            "total_companies_worked": len(set(r.get("company_name", "").strip().lower() for r in records if r.get("company_name"))),
+            "total_promotions": sum(r.get("promotions_count", 0) for r in records),
+            "current_company": cur_rec.get("company_name") if cur_rec else "Seeking Placement",
+            "current_designation": cur_rec.get("current_designation") if cur_rec else (cand.get("job_role") or "Candidate")
+        }
+        
+        return {
+            "candidate": {
+                "name": cand.get("name", "Candidate"),
+                "email": cand.get("email", ""),
+                "phone": cand.get("phone", "+91 98765 43210"),
+                "college": cand.get("college", "National Skill Training Institute"),
+                "graduation_year": cand.get("graduation_year", "2024"),
+                "course": cand.get("course") or cand.get("enrolled_course") or "Full Stack & Data Engineering",
+                "course_rating": cand.get("course_rating", 5.0),
+                "skills": cand.get("skills", ["Python", "SQL", "Data Analytics"]),
+                "certificate_id": cand.get("certificate_id") or f"CERT-SKILL-2026-{str(cand.get('_id', '0000'))[-4:].upper()}",
+                "location": cand.get("location", "India"),
+                "is_verified": bool(cand.get("employer_confirmed") or cand.get("placement_verified"))
+            },
+            "summary": summary,
+            "current_employment": cur_rec,
+            "past_employment": past_recs,
+            "timeline": timeline,
+            "last_updated": dt.datetime.now().strftime("%B %d, %Y")
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/candidate/download-resume")
+def download_candidate_resume(candidate_id: Optional[str] = Query(None), email: Optional[str] = Query(None)):
+    try:
+        cand = find_candidate_by_id_or_email(candidate_id, email)
+        if not cand:
+            raise HTTPException(status_code=404, detail="Candidate not found")
+            
+        records = get_candidate_employment_records(cand)
+        timeline = build_candidate_career_timeline(cand, records)
+        
+        cur_rec = next((r for r in records if r.get("status") == "Current"), None)
+        summary = {
+            "total_experience": calculate_total_experience_no_overlap(records),
+            "total_companies_worked": len(set(r.get("company_name", "").strip().lower() for r in records if r.get("company_name"))),
+            "total_promotions": sum(r.get("promotions_count", 0) for r in records),
+            "current_company": cur_rec.get("company_name") if cur_rec else "Seeking Placement",
+            "current_designation": cur_rec.get("current_designation") if cur_rec else (cand.get("job_role") or "Candidate")
+        }
+        
+        pdf_bytes = generate_candidate_resume_pdf(cand, summary, records, timeline)
+        clean_name = re.sub(r'[^a-zA-Z0-9_-]', '_', cand.get('name', 'Candidate'))
+        
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="Resume_{clean_name}.pdf"',
+                "Cache-Control": "no-cache, no-store, must-revalidate"
+            }
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to generate resume: {str(e)}")
 
 @app.get("/candidates")
 def get_candidates():

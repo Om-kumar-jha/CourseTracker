@@ -901,6 +901,96 @@ document.addEventListener('keydown', function(e) {
         </div>
 
         <div id="profileInfo" class="profile-card"></div>
+
+    <!-- =========================================================
+         CAREER OVERVIEW & EMPLOYMENT HISTORY (SIH26135)
+    ========================================================= -->
+    <div id="careerJourneySection" style="margin-top: 35px; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 25px;">
+        
+        <!-- Header & Main Actions -->
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 22px;">
+            <div>
+                <h2 style="font-size: 22px; color: #ffffff; margin: 0 0 4px 0; display: flex; align-items: center; gap: 10px;">
+                    <span style="color: #60a5fa;"><i class="fa-solid fa-briefcase"></i></span> Career Journey &amp; Employment History
+                </h2>
+                <div style="color: #94a3b8; font-size: 13px;">Verified employment records, dynamic service duration, promotions &amp; progression timeline</div>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button onclick="openAddEmploymentModal()" style="background: #2563eb; color: #ffffff; border: none; padding: 9px 15px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: 0.2s;" onmouseover="this.style.background='#1d4ed8'" onmouseout="this.style.background='#2563eb'">
+                    <i class="fa-solid fa-plus"></i> Add Employment
+                </button>
+                <button onclick="openCareerReportModal()" style="background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4); color: #38bdf8; padding: 9px 15px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: 0.2s;" onmouseover="this.style.background='rgba(56, 189, 248, 0.25)'" onmouseout="this.style.background='rgba(56, 189, 248, 0.15)'">
+                    <i class="fa-solid fa-eye"></i> View Career Report
+                </button>
+                <button onclick="downloadCandidateResumePDF()" style="background: #10b981; color: #ffffff; border: none; padding: 9px 15px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: 0.2s; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);" onmouseover="this.style.background='#059669'" onmouseout="this.style.background='#10b981'">
+                    <i class="fa-solid fa-file-pdf"></i> Download Resume (PDF)
+                </button>
+            </div>
+        </div>
+
+        <!-- 1. Automatic Career Summary Statistics (Feature 7) -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 24px;">
+            <div style="background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 12px; padding: 16px; backdrop-filter: blur(8px);">
+                <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">Total Experience</div>
+                <div id="statTotalExperience" style="font-size: 18px; font-weight: 700; color: #38bdf8; margin-top: 6px;">Loading...</div>
+                <div style="font-size: 11px; color: #64748b; margin-top: 4px;">Dynamic &bull; No overlapping double-count</div>
+            </div>
+            <div style="background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 12px; padding: 16px; backdrop-filter: blur(8px);">
+                <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">Companies Worked</div>
+                <div id="statCompaniesWorked" style="font-size: 18px; font-weight: 700; color: #f1f5f9; margin-top: 6px;">0</div>
+                <div style="font-size: 11px; color: #64748b; margin-top: 4px;">Distinct verified organizations</div>
+            </div>
+            <div style="background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 12px; padding: 16px; backdrop-filter: blur(8px);">
+                <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">Total Promotions</div>
+                <div id="statTotalPromotions" style="font-size: 18px; font-weight: 700; color: #34d399; margin-top: 6px;">0</div>
+                <div style="font-size: 11px; color: #64748b; margin-top: 4px;">Career advancements recorded</div>
+            </div>
+            <div style="background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 12px; padding: 16px; backdrop-filter: blur(8px);">
+                <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">Current Position</div>
+                <div id="statCurrentPosition" style="font-size: 15px; font-weight: 700; color: #fbbf24; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="Current Role">N/A</div>
+                <div id="statCurrentCompany" style="font-size: 11.5px; color: #cbd5e1; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Seeking Placement</div>
+            </div>
+        </div>
+
+        <!-- 2. Current Employment Section (Feature 1, 2, 6, 9) -->
+        <div style="margin-bottom: 28px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h3 style="font-size: 16px; color: #60a5fa; margin: 0; display: flex; align-items: center; gap: 8px;">
+                    <i class="fa-solid fa-building-circle-check"></i> Current Employment
+                </h3>
+            </div>
+            <div id="currentEmploymentContainer">
+                <!-- Dynamically populated by renderCareerData() -->
+            </div>
+        </div>
+
+        <!-- 3. Past Employment Section (Feature 1, 3, 6, 9) -->
+        <div style="margin-bottom: 28px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h3 style="font-size: 16px; color: #94a3b8; margin: 0; display: flex; align-items: center; gap: 8px;">
+                    <i class="fa-solid fa-clock-rotate-left"></i> Past Employment History
+                </h3>
+            </div>
+            <div id="pastEmploymentContainer">
+                <!-- Dynamically populated by renderCareerData() -->
+            </div>
+        </div>
+
+        <!-- 4. Chronological Career Journey Timeline (Feature 5) -->
+        <div style="margin-bottom: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                <h3 style="font-size: 16px; color: #38bdf8; margin: 0; display: flex; align-items: center; gap: 8px;">
+                    <i class="fa-solid fa-timeline"></i> Career Journey Timeline
+                </h3>
+                <span style="font-size: 11.5px; color: #64748b;">From Training to Current Job</span>
+            </div>
+            <div id="careerTimelineContainer" style="position: relative; padding-left: 28px; border-left: 2px solid rgba(59, 130, 246, 0.3); margin-left: 10px;">
+                <!-- Dynamically populated by renderCareerData() -->
+            </div>
+        </div>
+
+    </div>
+
     </div>
 
 
@@ -1575,6 +1665,537 @@ document.addEventListener('keydown', function(e) {
         /* =========================
        INITIALIZATION
     ========================= */
+    
+    /* =========================================================
+       CANDIDATE CAREER JOURNEY & EMPLOYMENT LOGIC (SIH26135)
+    ========================================================= */
+    let cachedCareerData = null;
+
+    async function loadCandidateCareerData() {
+        const candidateId = localStorage.getItem("candidateId");
+        const email = localStorage.getItem("userEmail");
+        
+        let url = "/api/candidate/employment-history?";
+        if (candidateId) url += "candidate_id=" + encodeURIComponent(candidateId) + "&";
+        if (email) url += "email=" + encodeURIComponent(email);
+        
+        try {
+            const resp = await fetch(url);
+            if (resp.ok) {
+                const data = await resp.json();
+                if (data.status === "success") {
+                    cachedCareerData = data;
+                    renderCareerData(data);
+                }
+            } else {
+                console.warn("Could not fetch candidate employment history:", resp.status);
+            }
+        } catch (err) {
+            console.error("Error loading career data:", err);
+        }
+    }
+
+    function renderCareerData(data) {
+        if (!data) return;
+        const summary = data.summary || {};
+        const cur = data.current_employment;
+        const past = data.past_employment || [];
+        const timeline = data.career_timeline || [];
+
+        // 1. Update Career Statistics Cards
+        const expElem = document.getElementById("statTotalExperience");
+        if (expElem) expElem.textContent = summary.total_experience || "0 months";
+
+        const compCountElem = document.getElementById("statCompaniesWorked");
+        if (compCountElem) compCountElem.textContent = summary.total_companies_worked || 0;
+
+        const promoCountElem = document.getElementById("statTotalPromotions");
+        if (promoCountElem) promoCountElem.textContent = (summary.total_promotions || 0) + (summary.total_promotions === 1 ? " Promotion" : " Promotions");
+
+        const posElem = document.getElementById("statCurrentPosition");
+        if (posElem) posElem.textContent = summary.current_designation || "Seeking Placement";
+
+        const curCompElem = document.getElementById("statCurrentCompany");
+        if (curCompElem) curCompElem.textContent = summary.current_company || "Not Currently Employed";
+
+        // 2. Render Current Employment Card (Feature 6)
+        const curContainer = document.getElementById("currentEmploymentContainer");
+        if (curContainer) {
+            if (cur) {
+                const promos = cur.promotions_count || 0;
+                const promoHistory = cur.promotion_history || [];
+                let promoTrailHtml = "";
+                if (promoHistory.length > 0) {
+                    promoTrailHtml = `
+                        <div style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.1);">
+                            <div style="font-size: 11.5px; color: #94a3b8; font-weight: 700; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Promotion Trail:</div>
+                            <div style="display: flex; flex-direction: column; gap: 4px;">
+                                ${promoHistory.map((p, idx) => `
+                                    <div style="font-size: 12.5px; color: #cbd5e1; display: flex; align-items: center; gap: 6px;">
+                                        <span style="color: #10b981;">&#8226;</span>
+                                        <span style="color: #94a3b8;">${p.previous_designation}</span>
+                                        <span style="color: #60a5fa;">&rarr;</span>
+                                        <span style="font-weight: 600; color: #f1f5f9;">${p.new_designation}</span>
+                                        <span style="font-size: 11px; color: #64748b;">(${p.promotion_date})</span>
+                                        <span style="font-size: 10px; background: rgba(16, 185, 129, 0.15); color: #34d399; padding: 1px 6px; border-radius: 4px;">${p.verification_status || 'Verified'}</span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                }
+
+                curContainer.innerHTML = `
+                    <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(59, 130, 246, 0.4); border-radius: 14px; padding: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.25);">
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+                            <div>
+                                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                    <h4 style="font-size: 18px; font-weight: 700; color: #ffffff; margin: 0;">${cur.company_name}</h4>
+                                    <span style="background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); font-size: 11px; font-weight: 700; padding: 2px 10px; border-radius: 999px;">
+                                        <i class="fa-solid fa-circle-check"></i> ${cur.verification_status || 'Verified Current'}
+                                    </span>
+                                </div>
+                                <div style="color: #60a5fa; font-size: 14px; font-weight: 600; margin-top: 3px;">
+                                    ${cur.current_designation || cur.designation_at_joining || 'Associate'}
+                                </div>
+                            </div>
+                            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                                <button onclick="openRecordPromotionModal('${encodeURIComponent(cur.company_name)}', '${encodeURIComponent(cur.current_designation || cur.designation_at_joining || '')}')" style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.35); color: #34d399; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 5px;">
+                                    <i class="fa-solid fa-arrow-trend-up"></i> Record Promotion
+                                </button>
+                                <button onclick="openLeaveCompanyModal('${encodeURIComponent(cur.company_name)}')" style="background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.35); color: #fbbf24; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 5px;">
+                                    <i class="fa-solid fa-door-open"></i> Mark as Left
+                                </button>
+                            </div>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 12px 14px;">
+                            <div>
+                                <div style="font-size: 10.5px; color: #64748b; text-transform: uppercase;">Joining Date</div>
+                                <div style="font-size: 13.5px; font-weight: 600; color: #f1f5f9; margin-top: 2px;">${cur.joining_date}</div>
+                            </div>
+                            <div>
+                                <div style="font-size: 10.5px; color: #64748b; text-transform: uppercase;">Current Duration</div>
+                                <div style="font-size: 13.5px; font-weight: 700; color: #38bdf8; margin-top: 2px;">${cur.duration}</div>
+                            </div>
+                            <div>
+                                <div style="font-size: 10.5px; color: #64748b; text-transform: uppercase;">Total Promotions</div>
+                                <div style="font-size: 13.5px; font-weight: 700; color: #34d399; margin-top: 2px;">${promos}</div>
+                            </div>
+                            <div>
+                                <div style="font-size: 10.5px; color: #64748b; text-transform: uppercase;">Designation at Joining</div>
+                                <div style="font-size: 13px; font-weight: 600; color: #cbd5e1; margin-top: 2px;">${cur.designation_at_joining || cur.current_designation || 'Associate'}</div>
+                            </div>
+                        </div>
+
+                        ${promoTrailHtml}
+                    </div>
+                `;
+            } else {
+                curContainer.innerHTML = `
+                    <div style="background: rgba(255,255,255,0.03); border: 1px dashed rgba(255,255,255,0.15); border-radius: 12px; padding: 22px; text-align: center;">
+                        <div style="font-size: 14px; color: #94a3b8; margin-bottom: 10px;">No current active company registered.</div>
+                        <button onclick="openAddEmploymentModal()" style="background: #2563eb; color: #fff; border: none; padding: 8px 16px; border-radius: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                            <i class="fa-solid fa-plus"></i> Register Current Job
+                        </button>
+                    </div>
+                `;
+            }
+        }
+
+        // 3. Render Past Employment Cards (Feature 6)
+        const pastContainer = document.getElementById("pastEmploymentContainer");
+        if (pastContainer) {
+            if (past.length > 0) {
+                pastContainer.innerHTML = past.map(r => {
+                    const promoList = r.promotion_history || [];
+                    return `
+                        <div style="background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 18px; margin-bottom: 12px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+                                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                    <h4 style="font-size: 16px; font-weight: 700; color: #f1f5f9; margin: 0;">${r.company_name}</h4>
+                                    <span style="background: rgba(255, 255, 255, 0.06); color: #94a3b8; border: 1px solid rgba(255, 255, 255, 0.12); font-size: 10.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px;">
+                                        Past Tenure
+                                    </span>
+                                    <span style="background: rgba(16, 185, 129, 0.1); color: #34d399; font-size: 10.5px; padding: 2px 8px; border-radius: 999px;">
+                                        ${r.verification_status || 'Verified'}
+                                    </span>
+                                </div>
+                                <div style="font-size: 12px; color: #94a3b8;">
+                                    ${r.joining_date} &ndash; ${r.leaving_date || 'Past'}
+                                </div>
+                            </div>
+
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; background: rgba(0,0,0,0.15); padding: 10px 12px; border-radius: 8px;">
+                                <div>
+                                    <div style="font-size: 10px; color: #64748b; text-transform: uppercase;">Designation at Joining</div>
+                                    <div style="font-size: 12.5px; color: #cbd5e1; font-weight: 600;">${r.designation_at_joining || 'Associate'}</div>
+                                </div>
+                                <div>
+                                    <div style="font-size: 10px; color: #64748b; text-transform: uppercase;">Final Role</div>
+                                    <div style="font-size: 12.5px; color: #60a5fa; font-weight: 600;">${r.current_designation || r.designation_at_joining}</div>
+                                </div>
+                                <div>
+                                    <div style="font-size: 10px; color: #64748b; text-transform: uppercase;">Completed Duration</div>
+                                    <div style="font-size: 12.5px; color: #38bdf8; font-weight: 700;">${r.duration}</div>
+                                </div>
+                                <div>
+                                    <div style="font-size: 10px; color: #64748b; text-transform: uppercase;">Promotions Achieved</div>
+                                    <div style="font-size: 12.5px; color: #34d399; font-weight: 700;">${r.promotions_count || 0}</div>
+                                </div>
+                            </div>
+
+                            ${promoList.length > 0 ? `
+                                <div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.06); font-size: 12px; color: #94a3b8;">
+                                    <span style="font-weight: 600; color: #cbd5e1;">Promotions:</span>
+                                    ${promoList.map(p => `<span style="margin-left: 8px; color: #f1f5f9;">${p.previous_designation} &rarr; <b>${p.new_designation}</b> (${p.promotion_date})</span>`).join(' &bull; ')}
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                pastContainer.innerHTML = `
+                    <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 16px; text-align: center; color: #64748b; font-size: 13px;">
+                        No previous employments recorded yet.
+                    </div>
+                `;
+            }
+        }
+
+        // 4. Render Chronological Career Journey Timeline (Feature 5)
+        const tlContainer = document.getElementById("careerTimelineContainer");
+        if (tlContainer) {
+            if (timeline.length > 0) {
+                tlContainer.innerHTML = timeline.map((item, idx) => {
+                    let iconColor = "#3b82f6";
+                    let dotColor = "#2563eb";
+                    if (item.type === "training") { iconColor = "#8b5cf6"; dotColor = "#7c3aed"; }
+                    else if (item.type === "promotion") { iconColor = "#10b981"; dotColor = "#059669"; }
+                    else if (item.type === "employment_end") { iconColor = "#f59e0b"; dotColor = "#d97706"; }
+                    else if (item.type === "current_employment") { iconColor = "#38bdf8"; dotColor = "#0284c7"; }
+
+                    return `
+                        <div style="position: relative; margin-bottom: 22px;">
+                            <!-- Timeline node dot -->
+                            <div style="position: absolute; left: -35px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: ${dotColor}; border: 2px solid #0b0f19; box-shadow: 0 0 10px ${dotColor};"></div>
+                            
+                            <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; padding: 14px 16px;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                                    <div style="font-weight: 700; font-size: 14px; color: #f1f5f9; display: flex; align-items: center; gap: 8px;">
+                                        <i class="fa-solid fa-${item.icon}" style="color: ${iconColor};"></i>
+                                        <span>${item.title}</span>
+                                    </div>
+                                    <div style="font-size: 11px; color: #94a3b8; background: rgba(255,255,255,0.05); padding: 2px 8px; border-radius: 4px;">
+                                        ${item.date}
+                                    </div>
+                                </div>
+                                <div style="font-size: 12.5px; color: #94a3b8; margin-top: 4px;">
+                                    ${item.subtitle}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                tlContainer.innerHTML = '<div style="color: #64748b; font-size: 12.5px;">No timeline events recorded yet.</div>';
+            }
+        }
+    }
+
+    // Modal Triggers
+    function openAddEmploymentModal() {
+        document.getElementById("addEmpCompany").value = "";
+        document.getElementById("addEmpDesignation").value = "";
+        document.getElementById("addEmpJoiningDate").value = "";
+        document.getElementById("addEmpIsCurrent").checked = true;
+        toggleAddEmpLeavingDate(true);
+        document.getElementById("addEmpLeavingDate").value = "";
+        document.getElementById("addEmpSalary").value = "";
+        document.getElementById("addEmploymentModal").style.display = "flex";
+    }
+    function closeAddEmploymentModal() {
+        document.getElementById("addEmploymentModal").style.display = "none";
+    }
+    function toggleAddEmpLeavingDate(isCurrent) {
+        const grp = document.getElementById("addEmpLeavingDateGroup");
+        if (grp) grp.style.display = isCurrent ? "none" : "block";
+    }
+
+    function openRecordPromotionModal(compNameEnc, currDesigEnc) {
+        const comp = decodeURIComponent(compNameEnc || "");
+        const desig = decodeURIComponent(currDesigEnc || "");
+        document.getElementById("promoCompanyTarget").value = comp;
+        document.getElementById("promoCompanyDisplay").value = comp;
+        document.getElementById("promoPrevDesignation").value = desig;
+        document.getElementById("promoNewDesignation").value = "";
+        document.getElementById("promoDate").value = new Date().toISOString().split('T')[0];
+        document.getElementById("promoNewSalary").value = "";
+        document.getElementById("recordPromotionModal").style.display = "flex";
+    }
+    function closeRecordPromotionModal() {
+        document.getElementById("recordPromotionModal").style.display = "none";
+    }
+
+    function openLeaveCompanyModal(compNameEnc) {
+        const comp = decodeURIComponent(compNameEnc || "");
+        document.getElementById("leaveCompanyTarget").value = comp;
+        document.getElementById("leaveCompanyDisplay").value = comp;
+        document.getElementById("leaveDateInput").value = new Date().toISOString().split('T')[0];
+        document.getElementById("leaveCompanyModal").style.display = "flex";
+    }
+    function closeLeaveCompanyModal() {
+        document.getElementById("leaveCompanyModal").style.display = "none";
+    }
+
+    // Form Submissions
+    async function submitAddEmployment(e) {
+        e.preventDefault();
+        const candId = localStorage.getItem("candidateId");
+        const email = localStorage.getItem("userEmail");
+        const comp = document.getElementById("addEmpCompany").value.trim();
+        const desig = document.getElementById("addEmpDesignation").value.trim();
+        const jDate = document.getElementById("addEmpJoiningDate").value;
+        const isCur = document.getElementById("addEmpIsCurrent").checked;
+        const lDate = isCur ? null : document.getElementById("addEmpLeavingDate").value;
+        const sal = parseFloat(document.getElementById("addEmpSalary").value) || 0;
+
+        if (!comp || !desig || !jDate) {
+            alert("Please fill in company name, designation, and joining date.");
+            return;
+        }
+
+        try {
+            const resp = await fetch("/api/candidate/employment/add", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    candidate_id: candId,
+                    email: email,
+                    company_name: comp,
+                    designation: desig,
+                    joining_date: jDate,
+                    is_current: isCur,
+                    leaving_date: lDate,
+                    salary: sal
+                })
+            });
+            const res = await resp.json();
+            if (resp.ok) {
+                closeAddEmploymentModal();
+                loadCandidateCareerData();
+            } else {
+                alert("Error adding employment: " + (res.detail || res.message || "Failed"));
+            }
+        } catch(err) {
+            console.error("Add employment error:", err);
+            alert("Network error saving employment record.");
+        }
+    }
+
+    async function submitRecordPromotion(e) {
+        e.preventDefault();
+        const candId = localStorage.getItem("candidateId");
+        const email = localStorage.getItem("userEmail");
+        const comp = document.getElementById("promoCompanyTarget").value;
+        const prev = document.getElementById("promoPrevDesignation").value;
+        const newDesig = document.getElementById("promoNewDesignation").value.trim();
+        const pDate = document.getElementById("promoDate").value;
+        const newSal = parseFloat(document.getElementById("promoNewSalary").value) || 0;
+
+        if (!newDesig || !pDate) {
+            alert("Please provide new designation and promotion date.");
+            return;
+        }
+
+        try {
+            const resp = await fetch("/api/candidate/employment/promote", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    candidate_id: candId,
+                    email: email,
+                    company_name: comp,
+                    previous_designation: prev,
+                    new_designation: newDesig,
+                    promotion_date: pDate,
+                    new_salary: newSal
+                })
+            });
+            const res = await resp.json();
+            if (resp.ok) {
+                closeRecordPromotionModal();
+                loadCandidateCareerData();
+            } else {
+                alert("Error recording promotion: " + (res.detail || res.message || "Failed"));
+            }
+        } catch(err) {
+            console.error("Promotion error:", err);
+            alert("Network error recording promotion.");
+        }
+    }
+
+    async function submitLeaveCompany(e) {
+        e.preventDefault();
+        const candId = localStorage.getItem("candidateId");
+        const email = localStorage.getItem("userEmail");
+        const comp = document.getElementById("leaveCompanyTarget").value;
+        const lDate = document.getElementById("leaveDateInput").value;
+
+        if (!lDate) {
+            alert("Please enter tenure end date.");
+            return;
+        }
+
+        try {
+            const resp = await fetch("/api/candidate/employment/leave", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    candidate_id: candId,
+                    email: email,
+                    company_name: comp,
+                    leaving_date: lDate
+                })
+            });
+            const res = await resp.json();
+            if (resp.ok) {
+                closeLeaveCompanyModal();
+                loadCandidateCareerData();
+            } else {
+                alert("Error recording leaving date: " + (res.detail || res.message || "Failed"));
+            }
+        } catch(err) {
+            console.error("Leave company error:", err);
+            alert("Network error updating employment status.");
+        }
+    }
+
+    // View Career Report Preview Modal
+    async function openCareerReportModal() {
+        const candId = localStorage.getItem("candidateId");
+        const email = localStorage.getItem("userEmail");
+        const modal = document.getElementById("careerReportModal");
+        const body = document.getElementById("careerReportPreviewBody");
+        if (modal) modal.style.display = "flex";
+
+        try {
+            let url = "/api/candidate/career-report-data?";
+            if (candId) url += "candidate_id=" + encodeURIComponent(candId) + "&";
+            if (email) url += "email=" + encodeURIComponent(email);
+
+            const resp = await fetch(url);
+            if (resp.ok) {
+                const data = await resp.json();
+                renderCareerReportPreview(data);
+            } else {
+                body.innerHTML = '<div style="color: #f87171; text-align: center; padding: 20px;">Unable to load report preview.</div>';
+            }
+        } catch (err) {
+            console.error("Report preview error:", err);
+            body.innerHTML = '<div style="color: #f87171; text-align: center; padding: 20px;">Network error loading preview.</div>';
+        }
+    }
+    function closeCareerReportModal() {
+        const modal = document.getElementById("careerReportModal");
+        if (modal) modal.style.display = "none";
+    }
+
+    function renderCareerReportPreview(data) {
+        const body = document.getElementById("careerReportPreviewBody");
+        if (!body) return;
+        const c = data.candidate || {};
+        const s = data.summary || {};
+        const cur = data.current_employment;
+        const past = data.past_employment || [];
+
+        body.innerHTML = `
+            <div style="background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 12px; padding: 20px; margin-bottom: 14px;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px; border-bottom: 2px solid #2563eb; padding-bottom: 12px; margin-bottom: 14px;">
+                    <div>
+                        <h3 style="font-size: 20px; font-weight: 700; color: #ffffff; margin: 0;">${c.name}</h3>
+                        <div style="color: #60a5fa; font-weight: 600; font-size: 13.5px; margin-top: 3px;">
+                            ${s.current_designation || 'Candidate'} &bull; ${s.current_company || 'Industry Graduate'}
+                        </div>
+                        <div style="font-size: 11.5px; color: #94a3b8; margin-top: 4px;">
+                            ${c.email} &bull; ${c.phone} &bull; ${c.college} &bull; ${c.location}
+                        </div>
+                    </div>
+                    <div>
+                        <span style="background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 6px;">
+                            <i class="fa-solid fa-circle-check"></i> Verified Profile
+                        </span>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); padding: 10px; border-radius: 8px; margin-bottom: 16px; text-align: center;">
+                    <div><div style="font-size: 14px; font-weight: 700; color: #38bdf8;">${s.total_experience}</div><div style="font-size: 9.5px; color: #94a3b8; text-transform: uppercase;">Experience</div></div>
+                    <div><div style="font-size: 14px; font-weight: 700; color: #f1f5f9;">${s.total_companies_worked}</div><div style="font-size: 9.5px; color: #94a3b8; text-transform: uppercase;">Companies</div></div>
+                    <div><div style="font-size: 14px; font-weight: 700; color: #34d399;">${s.total_promotions}</div><div style="font-size: 9.5px; color: #94a3b8; text-transform: uppercase;">Promotions</div></div>
+                    <div><div style="font-size: 14px; font-weight: 700; color: #fbbf24;">Verified</div><div style="font-size: 9.5px; color: #94a3b8; text-transform: uppercase;">Status</div></div>
+                </div>
+
+                <div style="margin-bottom: 14px;">
+                    <div style="font-size: 12px; font-weight: 700; color: #60a5fa; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">Current Employment</div>
+                    ${cur ? `
+                        <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px 12px;">
+                            <div style="display: flex; justify-content: space-between; font-weight: 600; color: #f1f5f9;">
+                                <span>${cur.company_name} &mdash; ${cur.current_designation}</span>
+                                <span style="color: #38bdf8; font-size: 12px;">Duration: ${cur.duration}</span>
+                            </div>
+                            <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">
+                                Joined: ${cur.joining_date} &bull; Promotions: ${cur.promotions_count || 0}
+                            </div>
+                            ${cur.promotion_history && cur.promotion_history.length > 0 ? `
+                                <div style="font-size: 11px; color: #cbd5e1; margin-top: 4px;">
+                                    ${cur.promotion_history.map(p => `&bull; Promotion: ${p.previous_designation} &rarr; <b>${p.new_designation}</b> (${p.promotion_date})`).join('<br>')}
+                                </div>
+                            ` : ''}
+                        </div>
+                    ` : '<div style="color:#64748b; font-size:12px;">No active employment.</div>'}
+                </div>
+
+                <div style="margin-bottom: 14px;">
+                    <div style="font-size: 12px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">Past Employment</div>
+                    ${past.length > 0 ? past.map(r => `
+                        <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px 12px; margin-bottom: 6px;">
+                            <div style="display: flex; justify-content: space-between; font-weight: 600; color: #f1f5f9;">
+                                <span>${r.company_name} &mdash; ${r.current_designation}</span>
+                                <span style="color: #94a3b8; font-size: 11.5px;">${r.duration}</span>
+                            </div>
+                            <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">
+                                ${r.joining_date} &ndash; ${r.leaving_date || 'Past'} &bull; Initial Role: ${r.designation_at_joining} &bull; Promotions: ${r.promotions_count || 0}
+                            </div>
+                        </div>
+                    `).join('') : '<div style="color:#64748b; font-size:12px;">No previous employments.</div>'}
+                </div>
+
+                <div style="margin-bottom: 10px;">
+                    <div style="font-size: 12px; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">Education &amp; Credentials</div>
+                    <div style="font-size: 11.5px; color: #cbd5e1;">
+                        <b>${c.course}</b> &bull; ${c.college} (${c.graduation_year})<br>
+                        Certificate: ${c.certificate_id} &bull; Rating: ${c.course_rating}/5.0 &bull; Skills: ${(c.skills || []).join(', ')}
+                    </div>
+                </div>
+
+                <div style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 8px; text-align: center; font-size: 10.5px; color: #64748b; margin-top: 12px;">
+                    Verified Career Report &bull; Course Impact Tracker System (SIH26135) &bull; Last Updated: ${data.last_updated}
+                </div>
+            </div>
+        `;
+    }
+
+    // Download Resume PDF
+    function downloadCandidateResumePDF() {
+        const candId = localStorage.getItem("candidateId");
+        const email = localStorage.getItem("userEmail");
+        let url = "/api/candidate/download-resume?";
+        if (candId) url += "candidate_id=" + encodeURIComponent(candId) + "&";
+        if (email) url += "email=" + encodeURIComponent(email);
+        window.location.href = url;
+    }
+
+
     document.addEventListener("DOMContentLoaded", function() {
         const editSection = document.getElementById("profileSection");
         if (editSection) editSection.style.display = "none";
@@ -1582,6 +2203,151 @@ document.addEventListener('keydown', function(e) {
     });
 
 </script>
+
+
+<!-- =========================================================
+     CAREER ACTION MODALS
+========================================================= -->
+
+<!-- MODAL 1: ADD EMPLOYMENT -->
+<div id="addEmploymentModal" class="modal">
+    <div class="modal-box" style="max-width: 520px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 10px;">
+            <h2 style="font-size: 18px; color: #ffffff; margin: 0; display: flex; align-items: center; gap: 8px;">
+                <i class="fa-solid fa-plus-circle" style="color: #3b82f6;"></i> Add Employment Record
+            </h2>
+            <button onclick="closeAddEmploymentModal()" style="background: none; border: none; color: #94a3b8; font-size: 20px; cursor: pointer;">&times;</button>
+        </div>
+        <form onsubmit="submitAddEmployment(event)">
+            <div class="form-group" style="margin-bottom: 12px;">
+                <label>Company Name *</label>
+                <input type="text" id="addEmpCompany" placeholder="e.g. Infosys / TechNova Pvt. Ltd." required>
+            </div>
+            <div class="form-group" style="margin-bottom: 12px;">
+                <label>Designation at Joining *</label>
+                <input type="text" id="addEmpDesignation" placeholder="e.g. Trainee Developer / Data Analyst" required>
+            </div>
+            <div class="form-group" style="margin-bottom: 12px;">
+                <label>Joining Date *</label>
+                <input type="date" id="addEmpJoiningDate" required>
+            </div>
+            <div style="margin-bottom: 14px; background: rgba(255,255,255,0.04); padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08);">
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #f1f5f9; cursor: pointer;">
+                    <input type="checkbox" id="addEmpIsCurrent" checked onchange="toggleAddEmpLeavingDate(this.checked)" style="width: 16px; height: 16px; accent-color: #2563eb;">
+                    <span>This is my current employment</span>
+                </label>
+                <div style="font-size: 11px; color: #94a3b8; margin-top: 4px; margin-left: 24px;">If selected, previous active company will automatically be transitioned to past employment.</div>
+            </div>
+            <div id="addEmpLeavingDateGroup" class="form-group" style="margin-bottom: 12px; display: none;">
+                <label>Leaving Date *</label>
+                <input type="date" id="addEmpLeavingDate">
+            </div>
+            <div class="form-group" style="margin-bottom: 16px;">
+                <label>Monthly Salary (INR, optional)</label>
+                <input type="number" id="addEmpSalary" placeholder="e.g. 35000">
+            </div>
+            <div style="display: flex; gap: 10px; margin-top: 15px;">
+                <button type="button" onclick="closeAddEmploymentModal()" style="flex: 1; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: #cbd5e1; padding: 11px; border-radius: 8px; cursor: pointer; font-weight: 600;">Cancel</button>
+                <button type="submit" style="flex: 2; background: #2563eb; border: none; color: #ffffff; padding: 11px; border-radius: 8px; cursor: pointer; font-weight: 700;">Save Employment &rarr;</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 2: RECORD PROMOTION -->
+<div id="recordPromotionModal" class="modal">
+    <div class="modal-box" style="max-width: 480px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 10px;">
+            <h2 style="font-size: 18px; color: #ffffff; margin: 0; display: flex; align-items: center; gap: 8px;">
+                <i class="fa-solid fa-arrow-trend-up" style="color: #10b981;"></i> Record Promotion
+            </h2>
+            <button onclick="closeRecordPromotionModal()" style="background: none; border: none; color: #94a3b8; font-size: 20px; cursor: pointer;">&times;</button>
+        </div>
+        <p style="font-size: 12.5px; color: #94a3b8; margin-bottom: 14px;">Record your career advancement. Historical designations are permanently preserved.</p>
+        <form onsubmit="submitRecordPromotion(event)">
+            <input type="hidden" id="promoCompanyTarget">
+            <div class="form-group" style="margin-bottom: 12px;">
+                <label>Company</label>
+                <input type="text" id="promoCompanyDisplay" readonly style="background: rgba(255,255,255,0.03); color: #94a3b8; border-color: rgba(255,255,255,0.1);">
+            </div>
+            <div class="form-group" style="margin-bottom: 12px;">
+                <label>Previous Designation</label>
+                <input type="text" id="promoPrevDesignation" readonly style="background: rgba(255,255,255,0.03); color: #94a3b8; border-color: rgba(255,255,255,0.1);">
+            </div>
+            <div class="form-group" style="margin-bottom: 12px;">
+                <label>New Promoted Designation *</label>
+                <input type="text" id="promoNewDesignation" placeholder="e.g. Senior Software Engineer" required>
+            </div>
+            <div class="form-group" style="margin-bottom: 12px;">
+                <label>Promotion Effective Date *</label>
+                <input type="date" id="promoDate" required>
+            </div>
+            <div class="form-group" style="margin-bottom: 16px;">
+                <label>Updated Monthly Salary (INR, optional)</label>
+                <input type="number" id="promoNewSalary" placeholder="e.g. 45000">
+            </div>
+            <div style="display: flex; gap: 10px; margin-top: 15px;">
+                <button type="button" onclick="closeRecordPromotionModal()" style="flex: 1; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: #cbd5e1; padding: 11px; border-radius: 8px; cursor: pointer; font-weight: 600;">Cancel</button>
+                <button type="submit" style="flex: 2; background: #10b981; border: none; color: #ffffff; padding: 11px; border-radius: 8px; cursor: pointer; font-weight: 700;">Record Promotion &rarr;</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 3: MARK AS PAST / LEAVE COMPANY -->
+<div id="leaveCompanyModal" class="modal">
+    <div class="modal-box" style="max-width: 480px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 10px;">
+            <h2 style="font-size: 18px; color: #ffffff; margin: 0; display: flex; align-items: center; gap: 8px;">
+                <i class="fa-solid fa-door-open" style="color: #f59e0b;"></i> Mark as Left / Completed Tenure
+            </h2>
+            <button onclick="closeLeaveCompanyModal()" style="background: none; border: none; color: #94a3b8; font-size: 20px; cursor: pointer;">&times;</button>
+        </div>
+        <p style="font-size: 12.5px; color: #cbd5e1; margin-bottom: 14px;">
+            This will record your tenure end date and move this company to your <b>Past Employment</b> list. Your complete service duration and all promotion history will remain permanently preserved.
+        </p>
+        <form onsubmit="submitLeaveCompany(event)">
+            <input type="hidden" id="leaveCompanyTarget">
+            <div class="form-group" style="margin-bottom: 12px;">
+                <label>Company</label>
+                <input type="text" id="leaveCompanyDisplay" readonly style="background: rgba(255,255,255,0.03); color: #94a3b8; border-color: rgba(255,255,255,0.1);">
+            </div>
+            <div class="form-group" style="margin-bottom: 16px;">
+                <label>Leaving Date *</label>
+                <input type="date" id="leaveDateInput" required>
+            </div>
+            <div style="display: flex; gap: 10px; margin-top: 15px;">
+                <button type="button" onclick="closeLeaveCompanyModal()" style="flex: 1; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: #cbd5e1; padding: 11px; border-radius: 8px; cursor: pointer; font-weight: 600;">Cancel</button>
+                <button type="submit" style="flex: 2; background: #f59e0b; border: none; color: #ffffff; padding: 11px; border-radius: 8px; cursor: pointer; font-weight: 700;">Confirm Tenure End &rarr;</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 4: VIEW CAREER REPORT PREVIEW -->
+<div id="careerReportModal" class="modal">
+    <div class="modal-box" style="max-width: 680px; max-height: 85vh; display: flex; flex-direction: column; padding: 24px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px; margin-bottom: 16px;">
+            <div>
+                <h2 style="font-size: 18px; color: #ffffff; margin: 0; display: flex; align-items: center; gap: 8px;">
+                    <i class="fa-solid fa-file-invoice" style="color: #38bdf8;"></i> Verified Candidate Career Report
+                </h2>
+                <div style="font-size: 11.5px; color: #94a3b8; margin-top: 2px;">Live synchronized summary generated from verified credentials</div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <button onclick="downloadCandidateResumePDF()" style="background: #10b981; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                    <i class="fa-solid fa-download"></i> PDF
+                </button>
+                <button onclick="closeCareerReportModal()" style="background: none; border: none; color: #94a3b8; font-size: 22px; cursor: pointer;">&times;</button>
+            </div>
+        </div>
+        <div id="careerReportPreviewBody" style="flex: 1; overflow-y: auto; padding-right: 6px; font-size: 13px; color: #e2e8f0;">
+            <!-- Rendered by renderCareerReportModal() -->
+            <div style="text-align: center; padding: 30px; color: #94a3b8;"><i class="fa-solid fa-spinner fa-spin"></i> Loading report preview...</div>
+        </div>
+    </div>
+</div>
+
 
 </body>
 

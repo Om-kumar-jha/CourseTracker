@@ -30,8 +30,8 @@ The platform features tailored experiences and role-based access control for fou
 
 2. **🏛️ Alumni (Graduated Learner)**
    - **Entry**: `index1.html` (Select *Alumni*)
-   - **Destinations**: `alumni_details.html`, `alumni.html`, `journey.html`
-   - **Capabilities**: Register graduation credentials, provide mentor availability (WhatsApp/Phone/Email/LinkedIn), update salary and career promotions, and complete periodic check-ins.
+   - **Destinations**: `alumni_details.html`, `alumni.html`, `journey.html`, `profile.html`
+   - **Capabilities**: Register graduation credentials, mentor freshers with direct in-platform chat, update salary, track full Employment History across past & current companies, dynamic service duration calculation without overlapping double-counts, promotion tracking with progression history, interactive chronological career timeline, view verified career report modal, and download professional PDF resume.
 
 3. **📋 Official / Training Centre Staff**
    - **Entry**: `index1.html` (Select *Official / Centre*)
