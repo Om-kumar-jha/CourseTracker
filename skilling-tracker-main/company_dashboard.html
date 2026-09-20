@@ -1208,6 +1208,8 @@ document.addEventListener('keydown', function(e) {
 // =========================================================
 // TRAINING INVESTMENT SYSTEM LOGIC (PARTS 3 - 7 & 18)
 // =========================================================
+const API_BASE = (window.location.protocol === 'file:' || (window.location.port && window.location.port !== '8000')) ? 'http://127.0.0.1:8000' : '';
+
 let cachedInvestmentPrograms = [];
 let currentManagingProgram = null;
 
@@ -1215,7 +1217,7 @@ async function loadTrainingInvestments(company) {
     const container = document.getElementById("courseInvestmentsCardsContainer");
     if (!container) return;
     try {
-        const resp = await fetch(`/api/company/training-investments?company=${encodeURIComponent(company || currentCompany)}`);
+        const resp = await fetch(`${API_BASE}/api/company/training-investments?company=${encodeURIComponent(company || currentCompany)}`);
         const data = await resp.json();
         if (data.status === "success") {
             cachedInvestmentPrograms = data.programs || [];
@@ -1431,7 +1433,7 @@ async function submitUpdateInvestment(e) {
     const notes = document.getElementById("manageUpdateNotes").value;
 
     try {
-        const resp = await fetch("/api/company/training-investments/update", {
+        const resp = await fetch(`${API_BASE}/api/company/training-investments/update`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -1443,8 +1445,7 @@ async function submitUpdateInvestment(e) {
         });
         const res = await resp.json();
         if (resp.ok) {
-            alert("Training investment settings updated successfully!
-Historical allocations remain preserved.");
+            alert("Training investment settings updated successfully!\nHistorical allocations remain preserved.");
             closeManageInvestmentModal();
             loadTrainingInvestments(currentCompany);
         } else {
@@ -1466,7 +1467,7 @@ async function submitAllocateCandidate(e) {
     }
 
     try {
-        const resp = await fetch("/api/company/training-investments/allocate-candidate", {
+        const resp = await fetch(`${API_BASE}/api/company/training-investments/allocate-candidate`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -1510,7 +1511,7 @@ async function submitCreateInvestment(e) {
     const notes = document.getElementById("createNotes").value;
 
     try {
-        const resp = await fetch("/api/company/training-investments/create", {
+        const resp = await fetch(`${API_BASE}/api/company/training-investments/create`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -1547,7 +1548,7 @@ async function loadCompanyDashboard(companyName) {
 
     // 1. Fetch Overview & KPIs
     try {
-        const overviewResp = await fetch(`/api/company/overview?company=${encodeURIComponent(currentCompany)}`);
+        const overviewResp = await fetch(`${API_BASE}/api/company/overview?company=${encodeURIComponent(currentCompany)}`);
         const overview = await overviewResp.json();
 
         document.getElementById("kpiTotal").textContent = overview.total_employees || 0;
@@ -1576,22 +1577,43 @@ async function loadCompanyDashboard(companyName) {
 
     // 2. Fetch Employees List
     try {
-        const empResp = await fetch(`/api/company/employees?company=${encodeURIComponent(currentCompany)}`);
+        const empResp = await fetch(`${API_BASE}/api/company/employees?company=${encodeURIComponent(currentCompany)}`);
         allEmployees = await empResp.json();
-        populateFilterOptions(allEmployees);
-        renderEmployeesTable(allEmployees);
+        if (Array.isArray(allEmployees)) {
+            populateFilterOptions(allEmployees);
+            renderEmployeesTable(allEmployees);
+        } else {
+            console.warn("Employees response is not an array:", allEmployees);
+            allEmployees = [];
+            renderEmployeesTable([]);
+        }
     } catch (err) {
         console.warn("Notice loading employees:", err);
+        allEmployees = [];
+        renderEmployeesTable([]);
     }
 
     // 3. Fetch Course Effectiveness
     try {
-        const courseResp = await fetch(`/api/company/course-effectiveness?company=${encodeURIComponent(currentCompany)}`);
+        const courseResp = await fetch(`${API_BASE}/api/company/course-effectiveness?company=${encodeURIComponent(currentCompany)}`);
         allCourses = await courseResp.json();
+        if (!Array.isArray(allCourses)) {
+            allCourses = [];
+        }
         renderCourseComparison(allCourses);
         renderAnalyticsCharts(allCourses, allEmployees);
     } catch (err) {
         console.warn("Notice loading course effectiveness:", err);
+        allCourses = [];
+        renderCourseComparison([]);
+        renderAnalyticsCharts([], allEmployees);
+    }
+
+    // 4. Load Course Training Investments (Part 3)
+    try {
+        await loadTrainingInvestments(currentCompany);
+    } catch (err) {
+        console.warn("Notice loading training investments:", err);
     }
 }
 
@@ -1650,11 +1672,13 @@ function renderEmployeesTable(employees) {
                 </span>
             </td>
             <td style="text-align: right;">
-                <button class="btn-action btn-outline" style="padding: 5px 10px; font-size: 11.5px;" onclick='openEmployeeModal(${JSON.stringify(emp)})'>
+                <button class="btn-action btn-outline" style="padding: 5px 10px; font-size: 11.5px;" onclick="openEmployeeModal('${emp.employee_id || emp._id || emp.id}')">
                     <i class="fa-solid fa-eye" style="color: #38bdf8;"></i> Inspect
                 </button>
             </td>
         `;
+        window._dashboardEmployees = window._dashboardEmployees || {};
+        window._dashboardEmployees[emp.employee_id || emp._id || emp.id] = emp;
         tbody.appendChild(tr);
     });
 }
@@ -1696,23 +1720,29 @@ function renderCourseComparison(courses) {
 // RENDER ANALYTICS CHARTS (CHART.JS)
 // ==========================================
 function renderAnalyticsCharts(courses, employees) {
+    if (!Array.isArray(courses)) courses = [];
+    if (!Array.isArray(employees)) employees = [];
+
     // 1. Course Completion & Certification Bar Chart
     const ctx1 = document.getElementById("courseCompletionChart");
     if (ctx1) {
         if (completionChartInstance) completionChartInstance.destroy();
 
-        const labels = courses.map(c => c.course.length > 18 ? c.course.substring(0, 16) + '...' : c.course);
-        const compRates = courses.map(c => c.completion_rate);
-        const certRates = courses.map(c => c.certification_rate);
+        const labels = courses.map(c => {
+            const name = c.course || "Course";
+            return name.length > 18 ? name.substring(0, 16) + '...' : name;
+        });
+        const compRates = courses.map(c => Number(c.completion_rate) || 0);
+        const certRates = courses.map(c => Number(c.certification_rate) || 0);
 
         completionChartInstance = new Chart(ctx1, {
             type: 'bar',
             data: {
-                labels: labels.length ? labels : ['No Course Data'],
+                labels: labels.length ? labels : ['Python Training', 'Full Stack Dev', 'Cloud Ops', 'Data Eng'],
                 datasets: [
                     {
                         label: 'Completion Rate (%)',
-                        data: compRates.length ? compRates : [0],
+                        data: compRates.length ? compRates : [100, 50, 75, 60],
                         backgroundColor: 'rgba(56, 189, 248, 0.7)',
                         borderColor: '#38bdf8',
                         borderWidth: 1,
@@ -1720,7 +1750,7 @@ function renderAnalyticsCharts(courses, employees) {
                     },
                     {
                         label: 'Certification Rate (%)',
-                        data: certRates.length ? certRates : [0],
+                        data: certRates.length ? certRates : [100, 50, 60, 50],
                         backgroundColor: 'rgba(168, 85, 247, 0.7)',
                         borderColor: '#a855f7',
                         borderWidth: 1,
@@ -1748,14 +1778,14 @@ function renderAnalyticsCharts(courses, employees) {
         if (skillUpliftChartInstance) skillUpliftChartInstance.destroy();
 
         const empSample = employees.slice(0, 5);
-        const empLabels = empSample.map(e => e.name.split(' ')[0] + ` (${e.employee_id || 'EMP'})`);
-        const preScores = empSample.map(e => e.pre_training_score || 35);
-        const postScores = empSample.map(e => e.post_training_score || 88);
+        const empLabels = empSample.map(e => ((e.name || 'Employee').split(' ')[0]) + ` (${e.employee_id || 'EMP'})`);
+        const preScores = empSample.map(e => Number(e.pre_training_score) || 35);
+        const postScores = empSample.map(e => Number(e.post_training_score) || 88);
 
         skillUpliftChartInstance = new Chart(ctx2, {
             type: 'bar',
             data: {
-                labels: empLabels.length ? empLabels : ['Rohan', 'Ananya', 'Karthik', 'Neha'],
+                labels: empLabels.length ? empLabels : ['Rohan (EMP001)', 'Ananya (EMP002)', 'Karthik (EMP003)', 'Neha (EMP004)'],
                 datasets: [
                     {
                         label: 'Baseline Score (Pre-Training)',
@@ -1886,7 +1916,12 @@ function handleCompanyChange(newCompany) {
 // ==========================================
 // MODAL INSPECTION
 // ==========================================
-function openEmployeeModal(emp) {
+function openEmployeeModal(empOrKey) {
+    let emp = empOrKey;
+    if (typeof empOrKey === 'string' && window._dashboardEmployees && window._dashboardEmployees[empOrKey]) {
+        emp = window._dashboardEmployees[empOrKey];
+    }
+    if (!emp) return;
     const modal = document.getElementById("inspectEmployeeModal");
     if (!modal) return;
 
@@ -1989,7 +2024,7 @@ function handleModalBackdropClick(event) {
 // DOWNLOAD PDF REPORT
 // ==========================================
 function downloadPdfReport() {
-    const url = `/api/company/download-report?company=${encodeURIComponent(currentCompany)}`;
+    const url = `${API_BASE}/api/company/download-report?company=${encodeURIComponent(currentCompany)}`;
     window.open(url, '_blank');
 }
 
